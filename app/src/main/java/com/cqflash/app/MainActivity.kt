@@ -116,7 +116,13 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             background = xpCloseBackground()
             contentDescription = "Close CQFLASH"
-            setOnClickListener { finish() }
+            setOnClickListener {
+                if (busy) {
+                    Toast.makeText(this@MainActivity, "Please wait for the current card operation to finish.", Toast.LENGTH_LONG).show()
+                } else {
+                    finish()
+                }
+            }
         }
         titleBar.addView(closeButton, LinearLayout.LayoutParams(dp(42), dp(32)))
         root.addView(titleBar, matchWrap())
@@ -623,7 +629,7 @@ class MainActivity : Activity() {
         busy = value
         if (::operationStatus.isInitialized) operationStatus.text = message
         if (::progressBar.isInitialized) {
-            progressBar.isIndeterminate = value && message.contains("Reading")
+            progressBar.isIndeterminate = value && (message.contains("Reading") || message.contains("Creating"))
             if (!value && !message.startsWith("Completed")) progressBar.progress = 0
         }
         updateActionButtons()
