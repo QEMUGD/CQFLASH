@@ -1,12 +1,14 @@
 package com.cqflash.app
 
 import android.app.Activity
+import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.hardware.usb.UsbManager
 import android.hardware.usb.UsbConstants
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -113,6 +115,10 @@ class MainActivity : Activity() {
             text = "REFRESH USB DETECTION"
             setOnClickListener { refreshUsbStatus() }
         }, matchWrap())
+        content.addView(Button(this).apply {
+            text = "REQUEST USB ACCESS"
+            setOnClickListener { requestUsbAccess() }
+        }, matchWrap())
 
         content.addView(sectionTitle("6. Prepare USB"))
         content.addView(TextView(this).apply {
@@ -196,6 +202,35 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (::usbStatus.isInitialized) refreshUsbStatus()
+    }
+
+
+    private fun requestUsbAccess() {
+        val manager = getSystemService(Context.USB_SERVICE) as UsbManager
+        val devices = manager.deviceList.values.filter { device ->
+            (0 until device.interfaceCount).any {
+                device.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_MASS_STORAGE
+            }
+        }
+        if (devices.isEmpty()) {
+            Toast.makeText(this, "No USB mass-storage reader found", Toast.LENGTH_SHORT).show()
+            return
+        }
+        devices.filterNot { manager.hasPermission(it) }.forEach { device ->
+            val permissionIntent = PendingIntent.getBroadcast(
+                this,
+                device.deviceId,
+                Intent("com.cqflash.app.USB_PERMISSION").setPackage(packageName),
+                if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+                else PendingIntent.FLAG_UPDATE_CURRENT
+            )
+            manager.requestPermission(device, permissionIntent)
+        }
+        if (devices.all { manager.hasPermission(it) }) {
+            Toast.makeText(this, "USB access already granted", Toast.LENGTH_SHORT).show()
+        } else {
+            Toast.makeText(this, "Approve the Android USB access prompt, then tap refresh", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun refreshUsbStatus() {
