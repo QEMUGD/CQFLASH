@@ -60,3 +60,12 @@ This is deliberately limited metadata editing. It does not currently add files, 
 GitHub Actions builds a debug APK. Download the `CQFLASH-debug-apk` artifact from the repository's Actions page.
 
 No ads, analytics, token system, or network permission is included.
+
+
+## Legacy BIOS bootloader installation
+
+CQFLASH now packages GRUB4DOS 0.4.6a Legacy BIOS files during the APK build and includes an **INSTALL LEGACY BIOS BOOTLOADER** action. On a CQFLASH FAT32 card, this action writes the GRLDR and MENU.LST files into the FAT32 root directory, then replaces the MBR boot-code bytes while preserving the partition table and disk signature. The write path reads back and verifies the files, directory entries, and MBR.
+
+The upstream GRUB4DOS release is pinned in `.github/workflows/build-apk.yml`; see [boot/legacy-bios/README.md](boot/legacy-bios/README.md) for its source and GPL-2.0 licensing.
+
+This creates a Legacy BIOS GRUB4DOS boot menu. It is not yet a complete Windows setup USB creator: XP/2000 need their special two-stage USB setup layout and boot-critical storage-driver integration; Vista and later need a correctly prepared bootmgr/BCD/boot.wim setup tree. The menu can chainload NTLDR or bootmgr only when those files are already correctly installed on the card.
