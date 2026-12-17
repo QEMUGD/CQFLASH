@@ -214,16 +214,16 @@ class MainActivity : Activity() {
 
             buildString {
                 append(if (isKingston) "KINGSTON DEVICE DETECTED" else "USB DEVICE DETECTED")
-                append("\\n")
+                append("\n")
                 append(device.productName ?: device.deviceName)
                 device.manufacturerName?.let { append(" • ").append(it) }
-                append(String.format(Locale.US, "\\nVID %04X / PID %04X", device.vendorId, device.productId))
+                append(String.format(Locale.US, "\nVID %04X / PID %04X", device.vendorId, device.productId))
                 if (massStorageInterfaces.isNotEmpty()) {
-                    append("\\nMass Storage interface: FOUND")
+                    append("\nMass Storage interface: FOUND")
                     massStorageInterfaces.forEach { usbInterface ->
                         append(String.format(
                             Locale.US,
-                            "\\n  Interface %d • subclass %02X • protocol %02X • endpoints %d",
+                            "\n  Interface %d • subclass %02X • protocol %02X • endpoints %d",
                             usbInterface.id,
                             usbInterface.interfaceSubclass,
                             usbInterface.interfaceProtocol,
@@ -233,16 +233,16 @@ class MainActivity : Activity() {
                     val botSupported = massStorageInterfaces.any {
                         it.interfaceSubclass == 0x06 && it.interfaceProtocol == 0x50
                     }
-                    append(if (botSupported) "\\nUSB Mass Storage Bulk-Only Transport: detected" else "\\nMass-storage transport needs further inspection")
+                    append(if (botSupported) "\nUSB Mass Storage Bulk-Only Transport: detected" else "\nMass-storage transport needs further inspection")
                 } else {
-                    append("\\nMass Storage interface: not exposed")
+                    append("\nMass Storage interface: not exposed")
                 }
-                append("\\nAndroid USB permission: ")
+                append("\nAndroid USB permission: ")
                 append(if (manager.hasPermission(device)) "granted" else "not yet granted")
             }
         }
-        usbStatus.text = reports.joinToString("\\n\\n") +
-            "\\n\\nReader detection does not reveal the microSD capacity yet. CQFLASH still needs a tested SCSI read-capacity and safe-write backend. No data has been changed."
+        usbStatus.text = reports.joinToString("\n\n") +
+            "\n\nReader detection does not reveal the microSD capacity yet. CQFLASH still needs a tested SCSI read-capacity and safe-write backend. No data has been changed."
     }
 
 
