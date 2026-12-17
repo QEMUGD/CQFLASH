@@ -128,8 +128,7 @@ object DriverInfInspector {
         }
         if (infTexts.isEmpty()) warnings.add("No INF files found. Select an extracted INF or a ZIP containing driver files.")
         if (infTexts.size > 500) warnings.add("Large INF count; only the first 500 entries are examined.")
-        val combined = infTexts.take(500).joinToString("
-").uppercase()
+        val combined = infTexts.take(500).joinToString("\\n").uppercase()
         val matches = knownIds.filter { combined.contains(it.uppercase()) }
         val models = combined.lineSequence()
             .filter { it.contains("=") && (it.contains("AR9285") || it.contains("NVS") || it.contains("QUADRO") || it.contains("ICH9") || it.contains("MOBILE EXPRESS")) }
