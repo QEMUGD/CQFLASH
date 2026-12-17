@@ -161,6 +161,7 @@ class MainActivity : Activity() {
         modifyButton = xpButton("MODIFY ISO VOLUME LABEL") { showModifyIsoDialog() }
         modifyButton.isEnabled = false
         content.addView(modifyButton, matchWrap())
+        content.addView(xpButton("VIEW TRUSTED DRIVER SOURCES") { showDriverCatalog() }, matchWrap())
         content.addView(bodyText("ISO modification creates a NEW copy and changes its ISO9660 volume label. It does not change Windows boot files or make an incompatible ISO bootable."))
 
         content.addView(sectionTitle("3. Target computer"))
@@ -275,6 +276,36 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(intent, pickImageRequest)
+    }
+
+    private fun showDriverCatalog() {
+        val entries = DriverCatalog.sources
+        val labels = entries.map { entry ->
+            entry.device + " — " + entry.target + "\\n" +
+                entry.operatingSystems + "\\n" + entry.sourceName + "\\n" + entry.status
+        }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("Trusted driver sources")
+            .setItems(labels) { _, which ->
+                val entry = entries[which]
+                AlertDialog.Builder(this)
+                    .setTitle(entry.device)
+                    .setMessage(
+                        "Target: " + entry.target +
+                            "\\nWindows: " + entry.operatingSystems +
+                            "\\nHardware IDs: " + entry.hardwareIds +
+                            "\\nStatus: " + entry.status +
+                            "\\n\\nOnly the official source page will be opened. CQFLASH has not downloaded or integrated this driver yet."
+                    )
+                    .setNegativeButton("CLOSE", null)
+                    .setPositiveButton("OPEN OFFICIAL SOURCE") { _, _ ->
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(entry.url)))
+                    }
+                    .show()
+            }
+            .setNegativeButton("CLOSE", null)
+            .setMessage("Curated manufacturer / Microsoft references only. No DriverPack.io, driver bundles or third-party download mirrors. A source listing is not proof that a driver is compatible; CQFLASH must inspect the INF and package before integration.")
+            .show()
     }
 
     private fun showModifyIsoDialog() {
