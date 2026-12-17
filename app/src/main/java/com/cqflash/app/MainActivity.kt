@@ -340,6 +340,13 @@ class MainActivity : Activity() {
                             append("\n\nPossible model declarations:")
                             report.declaredModels.forEach { append("\n").append(it.take(180)) }
                         }
+                        append("\n\nArchitecture section clues: ")
+                            .append(report.architectureSections.ifEmpty { listOf("not detected") }.joinToString(", "))
+                        append("\nWindows version section clues: ")
+                            .append(report.osInstallSections.ifEmpty { listOf("not detected") }.joinToString(", "))
+                        append("\n\nDriver payload files (.SYS/.CAT/.DLL):")
+                        if (report.payloadFiles.isEmpty()) append("\nNone found in ZIP")
+                        else report.payloadFiles.forEach { append("\n• ").append(it.take(140)) }
                         append("\n\nWarnings:")
                         report.warnings.forEach { append("\n• ").append(it) }
                         append("\n\nNo driver files have been added to the ISO yet.")
