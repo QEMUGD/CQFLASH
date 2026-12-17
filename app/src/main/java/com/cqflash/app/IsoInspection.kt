@@ -33,7 +33,8 @@ object IsoInspector {
         resolver.openInputStream(uri)?.use { raw ->
             val input = BufferedInputStream(raw)
             val sector = ByteArray(SECTOR)
-            for (lba in 16L..255L) {
+            var skipped = 0L
+            while (skipped < 16L * SECTOR) {\n                val n = input.skip(16L * SECTOR - skipped)\n                if (n <= 0L) { if (input.read() < 0) break else skipped++ } else skipped += n\n            }\n            for (lba in 16L..255L) {
                 var offset = 0
                 while (offset < SECTOR) {
                     val count = input.read(sector, offset, SECTOR - offset)
@@ -93,9 +94,9 @@ object IsoInspector {
 
 object DriverInfInspector {
     private val knownIds = listOf(
-        "PCI\\\\VEN_168C&DEV_002B&SUBSYS_3040103C", // CQ71 Atheros AR9285
+        "PCI\\VEN_168C&DEV_002B&SUBSYS_3040103C", // CQ71 Atheros AR9285
         "PCI\\\\VEN_10DE&DEV_06EF",                 // CQ71 NVIDIA
-        "HDAUDIO\\\\FUNC_01&VEN_10DE&DEV_0003",     // CQ71 NVIDIA HDMI audio
+        "HDAUDIO\\FUNC_01&VEN_10DE&DEV_0003",     // CQ71 NVIDIA HDMI audio
         "PCI\\\\VEN_8086&DEV_2929",                 // common ICH9M AHCI; confirm actual controller
         "PCI\\\\VEN_8086&DEV_3B29",                 // common T410 5-series AHCI; confirm actual controller
         "PCI\\\\VEN_8086&DEV_4239",                 // Intel Wi-Fi 1000 family
