@@ -158,6 +158,16 @@ class MainActivity : Activity() {
 
         content.addView(sectionTitle("2. ISO / image file"))
         content.addView(xpButton("SELECT ISO / IMG FILE") { openImagePicker() }, matchWrap())
+        val linkInput = EditText(this).apply {
+            hint = "Paste HTTPS ISO link (direct link or Archive.org item)"
+            setSingleLine(true)
+            textSize = 13f
+            background = xpControlBackground()
+            setPadding(dp(9), dp(8), dp(9), dp(8))
+        }
+        content.addView(linkInput, matchWrap())
+        content.addView(xpButton("DOWNLOAD ISO FROM LINK") { downloadIsoFromLink(linkInput.text.toString()) }, matchWrap())
+        content.addView(bodyText("Supports direct HTTPS .iso links and Archive.org item pages. Other websites must provide a direct ISO download link. Downloads are saved privately on this device; check the source and file before flashing."))
         imageStatus = bodyText(selectedImageName)
         content.addView(imageStatus)
         modifyButton = xpButton("MODIFY ISO VOLUME LABEL") { showModifyIsoDialog() }
@@ -283,6 +293,49 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(intent, pickImageRequest)
+    }
+
+    private fun downloadIsoFromLink(rawLink: String) {
+        val link = rawLink.trim()
+        if (link.isEmpty()) {
+            Toast.makeText(this, "Paste an ISO link first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val parsed = try { Uri.parse(link) } catch (_: Exception) { null }
+        if (parsed?.scheme != "https" || parsed.host.isNullOrBlank()) {
+            showError(IllegalArgumentException("Use a complete HTTPS link starting with https://"))
+            return
+        }
+        setBusy(true, "Preparing ISO download…")
+        progressBar.isIndeterminate = true
+        ioExecutor.execute {
+            try {
+                val destinationDir = File(getExternalFilesDir(android.os.Environment.DIRECTORY_DOWNLOADS) ?: filesDir, "CQFLASH-ISOs")
+                val downloaded = IsoLinkDownloader.download(link, destinationDir) { done, total ->
+                    runOnUiThread {
+                        progressBar.isIndeterminate = total <= 0L
+                        if (total > 0L) progressBar.progress = ((done * 100L) / total).toInt().coerceIn(0, 100)
+                        operationStatus.text = if (total > 0L) "Downloading ISO — " + formatBytes(done) + " / " + formatBytes(total)
+                            else "Downloading ISO — " + formatBytes(done)
+                    }
+                }
+                runOnUiThread {
+                    selectedImage = Uri.fromFile(downloaded)
+                    selectedImageName = downloaded.name
+                    selectedImageSize = downloaded.length()
+                    imageStatus.text = "Downloaded: " + selectedImageName + "\n" + formatBytes(selectedImageSize)
+                    modifyButton.isEnabled = true
+                    setBusy(false, "ISO downloaded and checked. Ready for inspection.")
+                    updateActionButtons()
+                    Toast.makeText(this, "ISO download complete.", Toast.LENGTH_LONG).show()
+                }
+            } catch (failure: Exception) {
+                runOnUiThread {
+                    setBusy(false, "ISO download failed.")
+                    showError(failure)
+                }
+            }
+        }
     }
 
     private fun inspectSelectedIso() {
