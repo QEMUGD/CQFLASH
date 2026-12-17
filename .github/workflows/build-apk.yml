@@ -40,6 +40,10 @@ jobs:
               cp "$found" "app/src/main/assets/boot/grub4dos/$name"
             fi
           done
+          test -s app/src/main/assets/boot/grub4dos/grldr.mbr || {
+            echo "Pinned GRUB4DOS archive did not contain grldr.mbr" >&2
+            exit 1
+          }
           cp boot/legacy-bios/menu.lst app/src/main/assets/boot/grub4dos/menu.lst
           printf '%s\\n' \
             'GRUB4DOS 0.4.6a - Legacy BIOS' \
