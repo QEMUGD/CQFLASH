@@ -73,7 +73,7 @@ class MainActivity : Activity() {
         content.addView(sectionTitle("1. Operating system"))
         osPicker = Spinner(this).also { spinner ->
             spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, systems)
-            spinner.onItemSelectedListener = SimpleSelectionListener { updateCompatibility() }
+            spinner.onItemSelectedListener = selectionListener { updateCompatibility() }
         }
         content.addView(osPicker, matchWrap())
 
@@ -88,7 +88,7 @@ class MainActivity : Activity() {
         content.addView(sectionTitle("3. Write method"))
         modePicker = Spinner(this).also { spinner ->
             spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
-            spinner.onItemSelectedListener = SimpleSelectionListener { updateCompatibility() }
+            spinner.onItemSelectedListener = selectionListener { updateCompatibility() }
         }
         content.addView(modePicker, matchWrap())
         compatibility = bodyText("")
@@ -203,6 +203,15 @@ class MainActivity : Activity() {
             } + "\nThis is USB-device detection, not proof of raw disk access."
         }
     }
+
+
+    private fun selectionListener(action: () -> Unit) =
+        object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: android.view.View?, position: Int, id: Long) {
+                action()
+            }
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) = Unit
+        }
 
     private fun sectionTitle(value: String) = TextView(this).apply {
         text = value
