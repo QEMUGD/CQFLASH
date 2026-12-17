@@ -69,3 +69,10 @@ CQFLASH now packages GRUB4DOS 0.4.6a Legacy BIOS files during the APK build and 
 The upstream GRUB4DOS release is pinned in `.github/workflows/build-apk.yml`; see [boot/legacy-bios/README.md](boot/legacy-bios/README.md) for its source and GPL-2.0 licensing.
 
 This creates a Legacy BIOS GRUB4DOS boot menu. It is not yet a complete Windows setup USB creator: XP/2000 need their special two-stage USB setup layout and boot-critical storage-driver integration; Vista and later need a correctly prepared bootmgr/BCD/boot.wim setup tree. The menu can chainload NTLDR or bootmgr only when those files are already correctly installed on the card.
+
+
+## Paste-link ISO downloads
+
+The Android app has a **DOWNLOAD ISO FROM LINK** field. Paste a direct HTTPS `.iso` download URL, or an Archive.org item page (the app looks up the item's metadata and selects an ISO file). Downloads are saved in CQFLASH's private app storage, shown as the selected image, and checked for an ISO9660 primary volume descriptor before use. Progress is displayed while downloading, and incomplete files are removed after errors.
+
+For other sites, paste the actual direct ISO download URL rather than the webpage address. A webpage, ZIP, or non-ISO response is rejected. Downloads are limited to 64 GB. CQFLASH does not certify that an ISO is safe, genuine, or bootable; use trusted sources and inspect the image before writing it. This downloader does not bypass login pages, ads, or access restrictions.
