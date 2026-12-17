@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.hardware.usb.UsbManager
+import android.hardware.usb.UsbConstants
 import android.net.Uri
 import android.os.Bundle
 import android.view.ViewGroup
@@ -192,16 +193,56 @@ class MainActivity : Activity() {
         return null
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::usbStatus.isInitialized) refreshUsbStatus()
+    }
+
     private fun refreshUsbStatus() {
         val manager = getSystemService(Context.USB_SERVICE) as UsbManager
-        val devices = manager.deviceList.values
-        usbStatus.text = if (devices.isEmpty()) {
-            "No USB host devices detected. Connect a drive through USB OTG and refresh."
-        } else {
-            "USB host device(s): " + devices.joinToString { device ->
-                String.format(Locale.US, "VID %04X / PID %04X", device.vendorId, device.productId)
-            } + "\nThis is USB-device detection, not proof of raw disk access."
+        val devices = manager.deviceList.values.toList()
+        if (devices.isEmpty()) {
+            usbStatus.text = "No USB host devices detected. Connect the Kingston reader through USB-C OTG, insert the microSD card, then refresh."
+            return
         }
+
+        val reports = devices.map { device ->
+            val isKingston = device.vendorId == 0x0951
+            val massStorageInterfaces = (0 until device.interfaceCount)
+                .map { device.getInterface(it) }
+                .filter { it.interfaceClass == UsbConstants.USB_CLASS_MASS_STORAGE }
+
+            buildString {
+                append(if (isKingston) "KINGSTON DEVICE DETECTED" else "USB DEVICE DETECTED")
+                append("\\n")
+                append(device.productName ?: device.deviceName)
+                device.manufacturerName?.let { append(" • ").append(it) }
+                append(String.format(Locale.US, "\\nVID %04X / PID %04X", device.vendorId, device.productId))
+                if (massStorageInterfaces.isNotEmpty()) {
+                    append("\\nMass Storage interface: FOUND")
+                    massStorageInterfaces.forEach { usbInterface ->
+                        append(String.format(
+                            Locale.US,
+                            "\\n  Interface %d • subclass %02X • protocol %02X • endpoints %d",
+                            usbInterface.id,
+                            usbInterface.interfaceSubclass,
+                            usbInterface.interfaceProtocol,
+                            usbInterface.endpointCount
+                        ))
+                    }
+                    val botSupported = massStorageInterfaces.any {
+                        it.interfaceSubclass == 0x06 && it.interfaceProtocol == 0x50
+                    }
+                    append(if (botSupported) "\\nUSB Mass Storage Bulk-Only Transport: detected" else "\\nMass-storage transport needs further inspection")
+                } else {
+                    append("\\nMass Storage interface: not exposed")
+                }
+                append("\\nAndroid USB permission: ")
+                append(if (manager.hasPermission(device)) "granted" else "not yet granted")
+            }
+        }
+        usbStatus.text = reports.joinToString("\\n\\n") +
+            "\\n\\nReader detection does not reveal the microSD capacity yet. CQFLASH still needs a tested SCSI read-capacity and safe-write backend. No data has been changed."
     }
 
 
