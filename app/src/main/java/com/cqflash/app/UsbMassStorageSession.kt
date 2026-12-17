@@ -111,6 +111,7 @@ class UsbMassStorageSession private constructor(
 
         while (remaining > 0L) {
             val bytesToRead = min(chunkSize.toLong(), remaining).toInt()
+            java.util.Arrays.fill(buffer, 0.toByte())
             readExactly(input, buffer, bytesToRead)
             val blocks = (bytesToRead + bytesPerBlock - 1) / bytesPerBlock
             val transfer = if (bytesToRead == buffer.size) buffer else buffer.copyOf(blocks * bytesPerBlock)
@@ -162,7 +163,7 @@ class UsbMassStorageSession private constructor(
         check(clusterCount >= 65525L) { "The card is too small for a valid FAT32 volume." }
         check(fatSectors <= 0xFFFFFFFFL && totalVolumeSectors <= 0xFFFFFFFFL)
 
-        val totalWork = 34L + 33L + fatCount * fatSectors + sectorsPerCluster + 6L
+        val totalWork = 34L + 33L + fatCount * fatSectors + sectorsPerCluster
         var completed = 0L
         val zeroChunk = ByteArray(32 * bytesPerSector)
 
