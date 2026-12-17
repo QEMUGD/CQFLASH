@@ -128,6 +128,7 @@ class UsbMassStorageSession private constructor(
             completed += bytesToRead.toLong()
             onProgress(completed, imageSize)
         }
+        synchronizeCache()
     }
 
     fun formatFat32(
@@ -275,8 +276,15 @@ class UsbMassStorageSession private constructor(
         completed += sectorsPerCluster
         onProgress(completed, totalWork)
 
+        synchronizeCache()
         check(readBlocks(0L, 1).contentEquals(mbr)) { "MBR verification failed." }
         check(readBlocks(startLba, 1).contentEquals(boot)) { "FAT32 boot-sector verification failed." }
+    }
+
+    private fun synchronizeCache() {
+        val cdb = ByteArray(10)
+        cdb[0] = 0x35
+        scsiCommand(cdb)
     }
 
     private fun readBlocks(lba: Long, count: Int): ByteArray {
