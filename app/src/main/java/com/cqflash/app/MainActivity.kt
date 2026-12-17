@@ -161,7 +161,9 @@ class MainActivity : Activity() {
         } else {
             " File-based mode needs OS-specific extraction and bootloader setup."
         }
-        compatibility.text = note + modeNote + "\n\nNot yet validated: no USB write is enabled."
+        compatibility.text = note + modeNote + "
+
+Not yet validated: no USB write is enabled."
     }
 
     private fun openImagePicker() {
@@ -183,7 +185,8 @@ class MainActivity : Activity() {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             } catch (_: SecurityException) { }
             val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "Selected image"
-            imageStatus.text = "Selected: $name\nImage inspection is not implemented yet."
+            imageStatus.text = "Selected: $name
+Image inspection is not implemented yet."
             Toast.makeText(this, "Image selected", Toast.LENGTH_SHORT).show()
         }
     }
@@ -242,23 +245,29 @@ class MainActivity : Activity() {
         }
 
         val reports = devices.map { device ->
-            val isKingston = device.vendorId == 0x0951 ||\n                device.manufacturerName?.contains("Kingston", ignoreCase = true) == true ||\n                device.productName?.contains("Kingston", ignoreCase = true) == true
+            val isKingston = device.vendorId == 0x0951 ||
+                device.manufacturerName?.contains("Kingston", ignoreCase = true) == true ||
+                device.productName?.contains("Kingston", ignoreCase = true) == true
             val massStorageInterfaces = (0 until device.interfaceCount)
                 .map { device.getInterface(it) }
                 .filter { it.interfaceClass == UsbConstants.USB_CLASS_MASS_STORAGE }
 
             buildString {
                 append(if (isKingston) "KINGSTON DEVICE DETECTED" else "USB DEVICE DETECTED")
-                append("\n")
+                append("
+")
                 append(device.productName ?: device.deviceName)
                 device.manufacturerName?.let { append(" • ").append(it) }
-                append(String.format(Locale.US, "\nVID %04X / PID %04X", device.vendorId, device.productId))
+                append(String.format(Locale.US, "
+VID %04X / PID %04X", device.vendorId, device.productId))
                 if (massStorageInterfaces.isNotEmpty()) {
-                    append("\nMass Storage interface: FOUND")
+                    append("
+Mass Storage interface: FOUND")
                     massStorageInterfaces.forEach { usbInterface ->
                         append(String.format(
                             Locale.US,
-                            "\n  Interface %d • subclass %02X • protocol %02X • endpoints %d",
+                            "
+  Interface %d • subclass %02X • protocol %02X • endpoints %d",
                             usbInterface.id,
                             usbInterface.interfaceSubclass,
                             usbInterface.interfaceProtocol,
@@ -268,16 +277,24 @@ class MainActivity : Activity() {
                     val botSupported = massStorageInterfaces.any {
                         it.interfaceSubclass == 0x06 && it.interfaceProtocol == 0x50
                     }
-                    append(if (botSupported) "\nUSB Mass Storage Bulk-Only Transport: detected" else "\nMass-storage transport needs further inspection")
+                    append(if (botSupported) "
+USB Mass Storage Bulk-Only Transport: detected" else "
+Mass-storage transport needs further inspection")
                 } else {
-                    append("\nMass Storage interface: not exposed")
+                    append("
+Mass Storage interface: not exposed")
                 }
-                append("\nAndroid USB permission: ")
+                append("
+Android USB permission: ")
                 append(if (manager.hasPermission(device)) "granted" else "not yet granted")
             }
         }
-        usbStatus.text = reports.joinToString("\n\n") +
-            "\n\nReader detection does not reveal the microSD capacity yet. CQFLASH still needs a tested SCSI read-capacity and safe-write backend. No data has been changed."
+        usbStatus.text = reports.joinToString("
+
+") +
+            "
+
+Reader detection does not reveal the microSD capacity yet. CQFLASH still needs a tested SCSI read-capacity and safe-write backend. No data has been changed."
     }
 
 
