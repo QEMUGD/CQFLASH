@@ -57,6 +57,7 @@ class MainActivity : Activity() {
     private lateinit var progressBar: ProgressBar
     private lateinit var devicePicker: Spinner
     private lateinit var osPicker: Spinner
+    private lateinit var targetPicker: Spinner
     private lateinit var writeButton: Button
     private lateinit var formatButton: Button
     private lateinit var modifyButton: Button
@@ -162,13 +163,14 @@ class MainActivity : Activity() {
         content.addView(bodyText("ISO modification currently changes the ISO9660 volume label in a new copy. It does not inject drivers or replace Windows system files."))
 
         content.addView(sectionTitle("3. Target computer"))
-        val targetPicker = Spinner(this)
+        targetPicker = Spinner(this)
         targetPicker.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf(
             "HP Compaq Presario CQ71 — Legacy BIOS",
             "Lenovo ThinkPad T410 — Legacy BIOS",
             "Other / inspect image compatibility"
         ))
         targetPicker.background = xpControlBackground()
+        targetPicker.onItemSelectedListener = selectionListener { updateCompatibility() }
         content.addView(targetPicker, matchWrap())
 
         content.addView(sectionTitle("4. USB / microSD reader"))
@@ -237,17 +239,26 @@ class MainActivity : Activity() {
     private fun updateCompatibility() {
         if (!::compatibility.isInitialized || !::osPicker.isInitialized) return
         val os = systems.getOrNull(osPicker.selectedItemPosition) ?: return
-        compatibility.text = when {
+        val osNote = when {
             os.startsWith("Windows 3.1") || os.startsWith("Windows 95") ->
-                "Older Windows setup usually needs DOS boot media, floppy images, or multiple setup disks. Raw ISO writing is not a universal solution."
+                "Older Windows setup usually needs DOS boot media, floppy images, or multiple setup disks. Windows raw writing is disabled because it is not a reliable installer method."
             os.startsWith("Windows 2000") || os.startsWith("Windows XP") ||
                 os.startsWith("Windows Vista") || os.startsWith("Windows 7") ||
                 os.startsWith("Windows 8") || os.startsWith("Windows 10") ->
-                "Windows installer ISOs commonly need file extraction and BIOS boot-code setup. Raw writing may not boot. CQFLASH does not yet build Windows installer USBs."
+                "Windows installer ISOs commonly need file extraction and BIOS boot-code setup. CQFLASH does not yet build Windows installer USBs, so raw writing is disabled for these profiles."
             os.startsWith("Linux") || os.startsWith("FreeBSD") || os.startsWith("Android-x86") ->
                 "Many Linux, FreeBSD and Android-x86 images are hybrid disk images and can be raw-written. Check the exact image before writing."
-            else -> "Image layouts vary. Use raw writing only when the image is designed to be written directly to a disk."
+            else -> "Image layouts vary. Raw writing is available for this profile, but only use an image designed to be written directly to a disk."
         }
+        val target = if (::targetPicker.isInitialized) {
+            targetPicker.selectedItem?.toString() ?: "Unknown target"
+        } else "Target not selected"
+        val targetNote = when {
+            target.contains("CQ71") -> "Target: CQ71 Legacy BIOS. The image must support BIOS/CSM boot."
+            target.contains("T410") -> "Target: ThinkPad T410 Legacy BIOS. The image must support BIOS/CSM boot."
+            else -> "Target: Other. Check its firmware mode and boot requirements."
+        }
+        compatibility.text = osNote + "\n\n" + targetNote
         updateActionButtons()
     }
 
@@ -534,6 +545,10 @@ class MainActivity : Activity() {
     }
 
     private fun confirmRawWrite() {
+        if (!isRawWriteAllowedForSelectedOs()) {
+            Toast.makeText(this, "Raw writing is disabled for Windows installer profiles. Windows installer USB creation is not implemented yet.", Toast.LENGTH_LONG).show()
+            return
+        }
         val device = selectedUsbDevice() ?: return
         val capacity = checkedCapacityForSelectedDevice() ?: return
         val source = selectedImage
@@ -642,10 +657,16 @@ class MainActivity : Activity() {
         val hasPermission = device != null && manager.hasPermission(device)
         val capacityReady = device != null && capacityDeviceId == device.deviceId && diskCapacity != null
         formatButton.isEnabled = !busy && capacityReady && hasPermission
-        writeButton.isEnabled = !busy && capacityReady && hasPermission && selectedImage != null && selectedImageSize > 0L
+        writeButton.isEnabled = !busy && capacityReady && hasPermission && selectedImage != null && selectedImageSize > 0L && isRawWriteAllowedForSelectedOs()
         if (::readCapacityButton.isInitialized) readCapacityButton.isEnabled = !busy && device != null && hasPermission
         if (::refreshButton.isInitialized) refreshButton.isEnabled = !busy
         if (::modifyButton.isInitialized) modifyButton.isEnabled = !busy && selectedImage != null
+    }
+
+    private fun isRawWriteAllowedForSelectedOs(): Boolean {
+        if (!::osPicker.isInitialized) return false
+        val os = systems.getOrNull(osPicker.selectedItemPosition) ?: return false
+        return !os.startsWith("Windows")
     }
 
     private fun showError(failure: Exception) {
