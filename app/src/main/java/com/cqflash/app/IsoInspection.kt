@@ -37,7 +37,8 @@ object IsoInspector {
             while (skipped < 16L * SECTOR) {
                 val n = input.skip(16L * SECTOR - skipped)
                 if (n <= 0L) { if (input.read() < 0) break else skipped++ } else skipped += n
-            }\n            for (lba in 16L..255L) {
+            }
+            for (lba in 16L..255L) {
                 var offset = 0
                 while (offset < SECTOR) {
                     val count = input.read(sector, offset, SECTOR - offset)
