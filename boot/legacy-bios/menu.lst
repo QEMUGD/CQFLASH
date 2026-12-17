@@ -1,0 +1,24 @@
+# CQFLASH Legacy BIOS boot menu (GRUB4DOS 0.4.6a)
+# Place this file beside grldr on a FAT32/NTFS boot partition.
+# This menu is a bootloader template. It does not turn a Windows ISO into
+# a USB installer; Windows setup files must already be prepared correctly.
+
+timeout 10
+default 0
+title CQFLASH - Boot from first hard disk
+rootnoverify (hd0)
+chainloader +1
+
+title Windows Vista / 7 / 8 / 8.1 / 10 (bootmgr on this partition)
+find --set-root /bootmgr
+chainloader /bootmgr
+
+title Windows XP / 2000 (NTLDR already installed on this partition)
+find --set-root /ntldr
+chainloader /ntldr
+
+title Reboot
+reboot
+
+title Power off
+halt
