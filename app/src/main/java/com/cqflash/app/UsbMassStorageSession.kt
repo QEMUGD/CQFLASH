@@ -400,8 +400,12 @@ class UsbMassStorageSession private constructor(
             }
             check(slot >= 0) { "The FAT32 root directory is full." }
             val name = ByteArray(11) { 0x20 }
-            shortName.uppercase(java.util.Locale.US).toByteArray(Charsets.US_ASCII)
-                .copyInto(name, 0, 0, min(11, shortName.length))
+            val nameParts = shortName.uppercase(java.util.Locale.US).split('.', limit = 2)
+            require(nameParts[0].length in 1..8 && (nameParts.getOrNull(1)?.length ?: 0) <= 3) {
+                "Filename is not valid FAT 8.3 format: $shortName"
+            }
+            nameParts[0].toByteArray(Charsets.US_ASCII).copyInto(name, 0)
+            nameParts.getOrNull(1)?.toByteArray(Charsets.US_ASCII)?.copyInto(name, 8)
             name.copyInto(root, slot)
             root[slot + 11] = 0x20 // archive attribute
             putLe16(root, slot + 20, ((clusters.first() ushr 16) and 0xffff).toInt())
