@@ -258,7 +258,7 @@ class MainActivity : Activity() {
         val source = selectedImage ?: return
         val input = EditText(this).apply {
             hint = "Example: CQ71_SETUP"
-            singleLine = true
+            isSingleLine = true
             setText("CQFLASH")
         }
         AlertDialog.Builder(this)
@@ -599,7 +599,7 @@ class MainActivity : Activity() {
                     progressBar.progress = 100
                     setBusy(false, "Completed successfully. The card operation was verified.")
                     Toast.makeText(this, "CQFLASH operation completed.", Toast.LENGTH_LONG).show()
-                    readCardCapacityButton.isEnabled = true
+                    readCapacityButton.isEnabled = true
                 }
             } catch (failure: Exception) {
                 runOnUiThread {
