@@ -15,6 +15,41 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Package GRUB4DOS Legacy BIOS boot files
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+          archive="$RUNNER_TEMP/grub4dos-0.4.6a.7z"
+          unpack="$RUNNER_TEMP/grub4dos"
+          curl --fail --location --retry 3 \
+            "https://github.com/chenall/grub4dos/releases/download/2020-08-09-0da21fe/grub4dos-0.4.6a-2020-08-09.7z" \
+            --output "$archive"
+          mkdir -p "$unpack" app/src/main/assets/boot/grub4dos
+          7z x "$archive" "-o$unpack" -y
+          grldr="$(find "$unpack" -type f -iname grldr -print -quit)"
+          if [ -z "$grldr" ]; then
+            echo "Pinned GRUB4DOS archive did not contain grldr" >&2
+            exit 1
+          fi
+          cp "$grldr" app/src/main/assets/boot/grub4dos/grldr
+          for name in grldr.mbr grub.exe; do
+            found="$(find "$unpack" -type f -iname "$name" -print -quit)"
+            if [ -n "$found" ]; then
+              cp "$found" "app/src/main/assets/boot/grub4dos/$name"
+            fi
+          done
+          cp boot/legacy-bios/menu.lst app/src/main/assets/boot/grub4dos/menu.lst
+          printf '%s\\n' \
+            'GRUB4DOS 0.4.6a - Legacy BIOS' \
+            'Upstream: https://github.com/chenall/grub4dos' \
+            'Release: 2020-08-09-0da21fe' \
+            'License: GPL-2.0; see upstream project.' \
+            > app/src/main/assets/boot/grub4dos/UPSTREAM.txt
+          test -s app/src/main/assets/boot/grub4dos/grldr
+          ls -l app/src/main/assets/boot/grub4dos
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
