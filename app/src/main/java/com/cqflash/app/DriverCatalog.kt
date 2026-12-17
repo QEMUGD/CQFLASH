@@ -29,11 +29,11 @@ object DriverCatalog {
         DriverSource(
             device = "Atheros AR9285 Wi-Fi",
             target = "HP Compaq Presario CQ71",
-            operatingSystems = "Windows 7 / 8 / 8.1 (x86)",
+            operatingSystems = "Windows 10 x86",
             sourceName = "Microsoft Update Catalog — Qualcomm Atheros",
-            url = "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=f028c310-3fe8-43d2-bba8-575613cef739",
-            hardwareIds = "PCI\\VEN_168C&DEV_002B (verify SUBSYS in INF)",
-            status = "x86 catalog package; exact CQ71 subsystem match must be confirmed from the downloaded INF."
+            url = "https://www.catalog.update.microsoft.com/ScopedViewInline.aspx?updateid=b610320a-b672-44f9-8fe9-e23c402e2761",
+            hardwareIds = "PCI\\VEN_168C&DEV_002B&SUBSYS_3040103C",
+            status = "Microsoft Catalog x86 package explicitly lists the exact CQ71 subsystem ID; Windows 10 only, not XP/2000."
         ),
         DriverSource(
             device = "Intel SATA AHCI storage",
