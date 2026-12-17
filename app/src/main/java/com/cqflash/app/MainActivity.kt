@@ -281,8 +281,8 @@ class MainActivity : Activity() {
     private fun showDriverCatalog() {
         val entries = DriverCatalog.sources
         val labels = entries.map { entry ->
-            entry.device + " — " + entry.target + "\\n" +
-                entry.operatingSystems + "\\n" + entry.sourceName + "\\n" + entry.status
+            entry.device + " — " + entry.target + "\n" +
+                entry.operatingSystems + "\n" + entry.sourceName + "\n" + entry.status
         }.toTypedArray()
         AlertDialog.Builder(this)
             .setTitle("Trusted driver sources")
@@ -292,10 +292,10 @@ class MainActivity : Activity() {
                     .setTitle(entry.device)
                     .setMessage(
                         "Target: " + entry.target +
-                            "\\nWindows: " + entry.operatingSystems +
-                            "\\nHardware IDs: " + entry.hardwareIds +
-                            "\\nStatus: " + entry.status +
-                            "\\n\\nOnly the official source page will be opened. CQFLASH has not downloaded or integrated this driver yet."
+                            "\nWindows: " + entry.operatingSystems +
+                            "\nHardware IDs: " + entry.hardwareIds +
+                            "\nStatus: " + entry.status +
+                            "\n\nOnly the official source page will be opened. CQFLASH has not downloaded or integrated this driver yet."
                     )
                     .setNegativeButton("CLOSE", null)
                     .setPositiveButton("OPEN OFFICIAL SOURCE") { _, _ ->
