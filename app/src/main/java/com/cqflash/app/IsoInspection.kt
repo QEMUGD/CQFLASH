@@ -10,6 +10,9 @@ data class IsoInspection(
     val hasPrimaryVolumeDescriptor: Boolean,
     val hasElToritoBootRecord: Boolean,
     val bootCatalogLba: Long?,
+    val bootCatalogChecksumValid: Boolean?,
+    val biosBootEntryFound: Boolean,
+    val bootImageLba: Long?,
     val notes: List<String>,
     val betaExpiryHints: List<String>
 )
@@ -67,12 +70,77 @@ object IsoInspector {
                 if ((sector[0].toInt() and 0xff) == 255) break
             }
         } ?: error("Cannot open selected ISO.")
+        var checksumValid: Boolean? = null
+        var biosEntry = false
+        var bootImage: Long? = null
         if (!pvd) notes.add("ISO9660 primary volume descriptor was not found in the inspected range.")
         if (!elTorito) notes.add("No El Torito boot record found in sectors 16–255. This does not rule out other image formats.")
-        else notes.add("El Torito boot record found. Boot catalog LBA: " + catalog)
-        if (pvd && elTorito) notes.add("ISO9660 and El Torito metadata were found; the catalog and boot image still need validation.")
+        else {
+            notes.add("El Torito boot record found. Boot catalog LBA: " + catalog)
+            if (catalog != null) {
+                val catalogBytes = readAt(resolver, uri, catalog!! * SECTOR, 64)
+                if (catalogBytes == null) {
+                    notes.add("Boot catalog could not be read; the LBA may be outside the image.")
+                } else {
+                    val sum = (0 until 16).sumOf { i ->
+                        ((catalogBytes[i * 2].toInt() and 0xff) or
+                            ((catalogBytes[i * 2 + 1].toInt() and 0xff) shl 8))
+                    } and 0xffff
+                    checksumValid = sum == 0 &&
+                        (catalogBytes[0].toInt() and 0xff) == 1 &&
+                        (catalogBytes[30].toInt() and 0xff) == 0x55 &&
+                        (catalogBytes[31].toInt() and 0xff) == 0xaa
+                    val platform = catalogBytes[1].toInt() and 0xff
+                    notes.add("Boot catalog validation entry: " +
+                        if (checksumValid == true) "valid checksum / signature" else "INVALID or unrecognized checksum / signature")
+                    if (platform == 0) {
+                        val entry = 32
+                        val indicator = catalogBytes[entry].toInt() and 0xff
+                        val sectors = (catalogBytes[entry + 6].toInt() and 0xff) or
+                            ((catalogBytes[entry + 7].toInt() and 0xff) shl 8)
+                        val lba = (catalogBytes[entry + 8].toLong() and 0xff) or
+                            ((catalogBytes[entry + 9].toLong() and 0xff) shl 8) or
+                            ((catalogBytes[entry + 10].toLong() and 0xff) shl 16) or
+                            ((catalogBytes[entry + 11].toLong() and 0xff) shl 24)
+                        if (indicator == 0x88 && sectors > 0) {
+                            biosEntry = true
+                            bootImage = lba
+                            notes.add("BIOS x86 boot entry found: image LBA $lba, initial load sectors $sectors.")
+                        } else {
+                            notes.add("Default catalog entry is not marked as a bootable BIOS x86 entry.")
+                        }
+                    } else {
+                        notes.add("Boot catalog platform ID is $platform (not the standard x86 BIOS platform).")
+                    }
+                }
+            }
+        }
         scanHints(resolver, uri, hints)
-        return IsoInspection(pvd, elTorito, catalog, notes, hints.distinct())
+        return IsoInspection(pvd, elTorito, catalog, checksumValid, biosEntry, bootImage, notes, hints.distinct())
+    }
+
+
+    private fun readAt(resolver: ContentResolver, uri: Uri, offset: Long, length: Int): ByteArray? {
+        resolver.openInputStream(uri)?.use { input ->
+            var remaining = offset
+            while (remaining > 0) {
+                val skipped = input.skip(remaining)
+                if (skipped > 0) remaining -= skipped
+                else {
+                    if (input.read() < 0) return null
+                    remaining--
+                }
+            }
+            val result = ByteArray(length)
+            var count = 0
+            while (count < length) {
+                val n = input.read(result, count, length - count)
+                if (n < 0) return null
+                count += n
+            }
+            return result
+        }
+        return null
     }
 
     private fun scanHints(resolver: ContentResolver, uri: Uri, output: MutableList<String>) {
