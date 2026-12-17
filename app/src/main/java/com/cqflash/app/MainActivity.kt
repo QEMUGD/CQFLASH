@@ -682,8 +682,8 @@ class MainActivity : Activity() {
             .setTitle("Install Legacy BIOS bootloader?")
             .setMessage(
                 "Device: " + (device.productName ?: device.deviceName) +
-                    "\\nCapacity: " + formatBytes(capacity.byteCount) +
-                    "\\n\\nCQFLASH will add GRLDR and MENU.LST to the first FAT32 partition and replace the MBR boot-code area with GRUB4DOS. The partition table and existing files are preserved, but any previous MBR bootloader is replaced. Back up important files first.\\n\\nThis creates a GRUB4DOS boot menu. It does not automatically make a Windows XP/2000 ISO into a USB installer."
+                    "\nCapacity: " + formatBytes(capacity.byteCount) +
+                    "\n\nCQFLASH will add GRLDR and MENU.LST to the first FAT32 partition and replace the MBR boot-code area with GRUB4DOS. The partition table and existing files are preserved, but any previous MBR bootloader is replaced. Back up important files first.\n\nThis creates a GRUB4DOS boot menu. It does not automatically make a Windows XP/2000 ISO into a USB installer."
             )
             .setNegativeButton("CANCEL", null)
             .setPositiveButton("INSTALL BOOTLOADER") { _, _ ->
