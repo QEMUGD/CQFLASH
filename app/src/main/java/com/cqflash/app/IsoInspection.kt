@@ -34,7 +34,10 @@ object IsoInspector {
             val input = BufferedInputStream(raw)
             val sector = ByteArray(SECTOR)
             var skipped = 0L
-            while (skipped < 16L * SECTOR) {\n                val n = input.skip(16L * SECTOR - skipped)\n                if (n <= 0L) { if (input.read() < 0) break else skipped++ } else skipped += n\n            }\n            for (lba in 16L..255L) {
+            while (skipped < 16L * SECTOR) {
+                val n = input.skip(16L * SECTOR - skipped)
+                if (n <= 0L) { if (input.read() < 0) break else skipped++ } else skipped += n
+            }\n            for (lba in 16L..255L) {
                 var offset = 0
                 while (offset < SECTOR) {
                     val count = input.read(sector, offset, SECTOR - offset)
