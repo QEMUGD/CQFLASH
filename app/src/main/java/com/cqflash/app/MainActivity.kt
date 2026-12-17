@@ -296,6 +296,11 @@ class MainActivity : Activity() {
                         append("ISO9660 PVD: ").append(if (report.hasPrimaryVolumeDescriptor) "found" else "not found")
                         append("\nEl Torito boot record: ").append(if (report.hasElToritoBootRecord) "found" else "not found")
                         report.bootCatalogLba?.let { append("\nBoot catalog LBA: ").append(it) }
+                        append("\nCatalog checksum: ").append(
+                            report.bootCatalogChecksumValid?.let { if (it) "valid" else "invalid / unrecognized" } ?: "not checked"
+                        )
+                        append("\nBIOS x86 boot entry: ").append(if (report.biosBootEntryFound) "found" else "not found")
+                        report.bootImageLba?.let { append("\nBoot image LBA: ").append(it) }
                         report.notes.forEach { append("\n\n").append(it) }
                         if (report.betaExpiryHints.isNotEmpty()) {
                             append("\n\nPossible beta expiration clues (text matches only):")
