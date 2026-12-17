@@ -18,6 +18,9 @@ data class InfInspection(
     val infFiles: Int,
     val matchedHardwareIds: List<String>,
     val declaredModels: List<String>,
+    val architectureSections: List<String>,
+    val osInstallSections: List<String>,
+    val payloadFiles: List<String>,
     val warnings: List<String>
 )
 
@@ -46,8 +49,7 @@ object IsoInspector {
                     offset += count
                 }
                 if (offset < SECTOR) break
-                val id = String(sector, 1, 5, Charsets.US_ASCII)
-                if (id == "CD001" && sector[6].toInt() == 1) {
+                if (String(sector, 1, 5, Charsets.US_ASCII) == "CD001" && (sector[6].toInt() and 0xff) == 1) {
                     when (sector[0].toInt() and 0xff) {
                         1 -> pvd = true
                         0 -> {
@@ -62,12 +64,13 @@ object IsoInspector {
                         }
                     }
                 }
+                if ((sector[0].toInt() and 0xff) == 255) break
             }
         } ?: error("Cannot open selected ISO.")
         if (!pvd) notes.add("ISO9660 primary volume descriptor was not found in the inspected range.")
         if (!elTorito) notes.add("No El Torito boot record found in sectors 16–255. This does not rule out other image formats.")
         else notes.add("El Torito boot record found. Boot catalog LBA: " + catalog)
-        if (pvd && elTorito) notes.add("Image contains standard ISO9660 and El Torito boot metadata; catalog and boot image still need validation.")
+        if (pvd && elTorito) notes.add("ISO9660 and El Torito metadata were found; the catalog and boot image still need validation.")
         scanHints(resolver, uri, hints)
         return IsoInspection(pvd, elTorito, catalog, notes, hints.distinct())
     }
@@ -98,17 +101,18 @@ object IsoInspector {
 
 object DriverInfInspector {
     private val knownIds = listOf(
-        "PCI\\VEN_168C&DEV_002B&SUBSYS_3040103C", // CQ71 Atheros AR9285
-        "PCI\\VEN_10DE&DEV_06EF",                 // CQ71 NVIDIA
-        "HDAUDIO\\FUNC_01&VEN_10DE&DEV_0003",     // CQ71 NVIDIA HDMI audio
-        "PCI\\VEN_8086&DEV_2929",                 // common ICH9M AHCI; confirm actual controller
-        "PCI\\VEN_8086&DEV_3B29",                 // common T410 5-series AHCI; confirm actual controller
-        "PCI\\VEN_8086&DEV_4239",                 // Intel Wi-Fi 1000 family
-        "PCI\\VEN_8086&DEV_4238"                  // Intel Wi-Fi 6000 family
+        "PCI\\VEN_168C&DEV_002B&SUBSYS_3040103C",
+        "PCI\\VEN_10DE&DEV_06EF",
+        "HDAUDIO\\FUNC_01&VEN_10DE&DEV_0003",
+        "PCI\\VEN_8086&DEV_2929",
+        "PCI\\VEN_8086&DEV_3B29",
+        "PCI\\VEN_8086&DEV_4239",
+        "PCI\\VEN_8086&DEV_4238"
     )
 
     fun inspect(resolver: ContentResolver, uri: Uri, fileName: String): InfInspection {
         val infTexts = mutableListOf<String>()
+        val payload = linkedSetOf<String>()
         val warnings = mutableListOf<String>()
         if (fileName.endsWith(".inf", true)) {
             resolver.openInputStream(uri)?.bufferedReader(Charset.forName("windows-1252"))?.use { infTexts.add(it.readText()) }
@@ -116,25 +120,38 @@ object DriverInfInspector {
             resolver.openInputStream(uri)?.use { raw ->
                 ZipInputStream(raw).use { zip ->
                     var entry = zip.nextEntry
-                    while (entry != null) {
-                        if (!entry.isDirectory && entry.name.endsWith(".inf", true)) {
-                            val bytes = zip.readBytes()
-                            infTexts.add(String(bytes, Charset.forName("windows-1252")))
+                    var examined = 0
+                    while (entry != null && examined < 5000) {
+                        examined++
+                        if (!entry.isDirectory) {
+                            val lower = entry.name.lowercase()
+                            if (lower.endsWith(".inf") && infTexts.size < 500) {
+                                infTexts.add(String(zip.readBytes(), Charset.forName("windows-1252")))
+                            } else if (lower.endsWith(".sys") || lower.endsWith(".cat") || lower.endsWith(".dll")) {
+                                if (payload.size < 100) payload.add(entry.name)
+                            }
                         }
+                        zip.closeEntry()
                         entry = zip.nextEntry
                     }
+                    if (entry != null) warnings.add("ZIP scan stopped after 5,000 entries.")
                 }
             }
         }
         if (infTexts.isEmpty()) warnings.add("No INF files found. Select an extracted INF or a ZIP containing driver files.")
-        if (infTexts.size > 500) warnings.add("Large INF count; only the first 500 entries are examined.")
-        val combined = infTexts.take(500).joinToString("\\n").uppercase()
+        if (infTexts.size >= 500) warnings.add("INF scan limit reached (500 files).")
+        val combined = infTexts.joinToString("\n").uppercase()
         val matches = knownIds.filter { combined.contains(it.uppercase()) }
         val models = combined.lineSequence()
             .filter { it.contains("=") && (it.contains("AR9285") || it.contains("NVS") || it.contains("QUADRO") || it.contains("ICH9") || it.contains("MOBILE EXPRESS")) }
             .take(20).map { it.trim() }.toList()
+        val arch = listOf("NTX86", "NTAMD64", "NTIA64", "NTARM64").filter { combined.contains(".$it") || combined.contains(".$it.") }
+        val osSections = listOf("NT.5.0", "NT.5.1", "NT.5.2", "NT.6.0", "NT.6.1", "NT.6.2", "NT.6.3", "NT.10.0")
+            .filter { combined.contains(it) }
         if (matches.isEmpty()) warnings.add("No known CQ71/T410 hardware ID matched. This does not prove the driver is incompatible.")
-        warnings.add("Preliminary INF text scan only: catalog signature, OS decoration, architecture, dependencies and actual installation have not been verified.")
-        return InfInspection(infTexts.size, matches, models, warnings)
+        if (payload.isEmpty()) warnings.add("No .SYS, .CAT or .DLL payload files were found in the selected ZIP. An INF alone is not a complete driver package.")
+        warnings.add("INF section scan is preliminary: decorated sections can be complex, and this tool does not verify catalog signatures, dependencies, or actual installation.")
+        warnings.add("This report does not integrate drivers into Windows setup media.")
+        return InfInspection(infTexts.size, matches, models, arch, osSections, payload.toList(), warnings)
     }
 }
