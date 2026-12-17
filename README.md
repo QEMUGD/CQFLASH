@@ -17,6 +17,20 @@ Formatting is a quick filesystem setup, not a secure erase: it replaces partitio
 
 Raw writing replaces the card's partition table and contents covered by the image. Use only a disk image that is designed for direct raw writing (commonly many hybrid Linux, Android-x86, and FreeBSD images). The app checks that the image fits the card. The final partial sector is zero-padded. A successful read-back verification is reported after writing.
 
+## Trusted driver source catalog
+
+The app includes a small curated source browser. It opens manufacturer or Microsoft pages only; it does not download or integrate binaries yet. DriverPack.io, bundled driver installers and third-party download mirrors are explicitly excluded.
+
+Initial verified references:
+- CQ71 Atheros AR9285: Microsoft Update Catalog package for Qualcomm Atheros AR9285 includes the exact PCI\VEN_168C&DEV_002B&SUBSYS_3040103C hardware ID. The surfaced package is AMD64 and therefore is not an XP/2000 x86 driver.
+- T410 Intel SATA AHCI: Lenovo's Intel Rapid Storage package lists T410 and Windows XP SP3/Vista/Windows 7 32-bit. Exact controller ID must still be checked before use.
+- T410 NVIDIA graphics: Lenovo's XP 32-bit package lists T410 discrete NVIDIA models including NVS 3100M and Quadro FX 880M. It does not apply to Intel-only graphics models.
+- T410 Intel Wi-Fi: Lenovo's XP package lists T410 family and selected Intel Wi-Fi Link adapters. The installed WLAN card must be identified first.
+
+Unknown CQ71 graphics/audio and T410 audio/WLAN variants remain marked for hardware-ID verification. Windows 2000 support is not assumed: a package for XP is not automatically compatible with Windows 2000.
+
+Before any driver can be integrated, CQFLASH must inspect the package contents and INF hardware IDs, verify the Windows version and architecture, check the package signature where available, and distinguish boot-critical text-mode storage drivers from ordinary Plug and Play drivers. A catalog entry is a source lead, not a claim that integration is already implemented.
+
 ## ISO modification
 The ISO editor can create a **separate copy** and change the ISO9660 Primary Volume Descriptor's 32-character volume label. The source ISO is not overwritten.
 
