@@ -59,6 +59,7 @@ class MainActivity : Activity() {
     private lateinit var osPicker: Spinner
     private lateinit var targetPicker: Spinner
     private lateinit var writeButton: Button
+    private lateinit var flashAvailability: TextView
     private lateinit var formatButton: Button
     private lateinit var modifyButton: Button
     private lateinit var refreshButton: Button
@@ -129,7 +130,7 @@ class MainActivity : Activity() {
         root.addView(titleBar, matchWrap())
 
         val subtitle = TextView(this).apply {
-            text = "Windows XP-style USB setup utility"
+            text = "USB IMAGE & CARD TOOL  •  v0.3"
             textSize = 12f
             setTextColor(0xFF24436C.toInt())
             setPadding(dp(12), dp(7), dp(12), dp(7))
@@ -201,6 +202,11 @@ class MainActivity : Activity() {
         content.addView(formatButton, matchWrap())
         writeButton = xpButton("WRITE RAW ISO / IMG") { confirmRawWrite() }
         content.addView(writeButton, matchWrap())
+        flashAvailability = bodyText("Checking flash availability…").apply {
+            background = xpInfoBackground()
+            setPadding(dp(10), dp(9), dp(10), dp(9))
+        }
+        content.addView(flashAvailability, matchWrap())
         compatibility = bodyText("")
         compatibility.background = xpInfoBackground()
         compatibility.setPadding(dp(10), dp(10), dp(10), dp(10))
@@ -657,7 +663,22 @@ class MainActivity : Activity() {
         val hasPermission = device != null && manager.hasPermission(device)
         val capacityReady = device != null && capacityDeviceId == device.deviceId && diskCapacity != null
         formatButton.isEnabled = !busy && capacityReady && hasPermission
-        writeButton.isEnabled = !busy && capacityReady && hasPermission && selectedImage != null && selectedImageSize > 0L && isRawWriteAllowedForSelectedOs()
+        val rawAllowed = isRawWriteAllowedForSelectedOs()
+        val imageReady = selectedImage != null && selectedImageSize > 0L
+        writeButton.isEnabled = !busy && capacityReady && hasPermission && imageReady && rawAllowed
+        if (::flashAvailability.isInitialized) {
+            val reason = when {
+                busy -> "Please wait: a card operation is running."
+                device == null -> "Connect a USB/microSD reader, then tap REFRESH USB DETECTION."
+                !hasPermission -> "USB permission needed: tap REQUEST USB ACCESS and approve Android’s prompt."
+                !imageReady -> "Select a bootable ISO/IMG file first."
+                !rawAllowed -> "Raw flashing is disabled for Windows profiles. Windows installer creation is a separate feature and is not ready yet."
+                !capacityReady -> "Tap READ MICROSD CAPACITY before flashing."
+                else -> "Ready to flash: check the selected reader and card size before you continue."
+            }
+            flashAvailability.text = reason
+            flashAvailability.setTextColor(if (writeButton.isEnabled) 0xFF176B24.toInt() else 0xFF26384B.toInt())
+        }
         if (::readCapacityButton.isInitialized) readCapacityButton.isEnabled = !busy && device != null && hasPermission
         if (::refreshButton.isInitialized) refreshButton.isEnabled = !busy
         if (::modifyButton.isInitialized) modifyButton.isEnabled = !busy && selectedImage != null
