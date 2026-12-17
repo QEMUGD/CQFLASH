@@ -207,7 +207,7 @@ class MainActivity : Activity() {
         }
 
         val reports = devices.map { device ->
-            val isKingston = device.vendorId == 0x0951
+            val isKingston = device.vendorId == 0x0951 ||\n                device.manufacturerName?.contains("Kingston", ignoreCase = true) == true ||\n                device.productName?.contains("Kingston", ignoreCase = true) == true
             val massStorageInterfaces = (0 until device.interfaceCount)
                 .map { device.getInterface(it) }
                 .filter { it.interfaceClass == UsbConstants.USB_CLASS_MASS_STORAGE }
