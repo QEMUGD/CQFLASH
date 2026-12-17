@@ -95,12 +95,12 @@ object IsoInspector {
 object DriverInfInspector {
     private val knownIds = listOf(
         "PCI\\VEN_168C&DEV_002B&SUBSYS_3040103C", // CQ71 Atheros AR9285
-        "PCI\\\\VEN_10DE&DEV_06EF",                 // CQ71 NVIDIA
+        "PCI\\VEN_10DE&DEV_06EF",                 // CQ71 NVIDIA
         "HDAUDIO\\FUNC_01&VEN_10DE&DEV_0003",     // CQ71 NVIDIA HDMI audio
-        "PCI\\\\VEN_8086&DEV_2929",                 // common ICH9M AHCI; confirm actual controller
-        "PCI\\\\VEN_8086&DEV_3B29",                 // common T410 5-series AHCI; confirm actual controller
-        "PCI\\\\VEN_8086&DEV_4239",                 // Intel Wi-Fi 1000 family
-        "PCI\\\\VEN_8086&DEV_4238"                  // Intel Wi-Fi 6000 family
+        "PCI\\VEN_8086&DEV_2929",                 // common ICH9M AHCI; confirm actual controller
+        "PCI\\VEN_8086&DEV_3B29",                 // common T410 5-series AHCI; confirm actual controller
+        "PCI\\VEN_8086&DEV_4239",                 // Intel Wi-Fi 1000 family
+        "PCI\\VEN_8086&DEV_4238"                  // Intel Wi-Fi 6000 family
     )
 
     fun inspect(resolver: ContentResolver, uri: Uri, fileName: String): InfInspection {
@@ -124,7 +124,8 @@ object DriverInfInspector {
         }
         if (infTexts.isEmpty()) warnings.add("No INF files found. Select an extracted INF or a ZIP containing driver files.")
         if (infTexts.size > 500) warnings.add("Large INF count; only the first 500 entries are examined.")
-        val combined = infTexts.take(500).joinToString("\\n").uppercase()
+        val combined = infTexts.take(500).joinToString("
+").uppercase()
         val matches = knownIds.filter { combined.contains(it.uppercase()) }
         val models = combined.lineSequence()
             .filter { it.contains("=") && (it.contains("AR9285") || it.contains("NVS") || it.contains("QUADRO") || it.contains("ICH9") || it.contains("MOBILE EXPRESS")) }
