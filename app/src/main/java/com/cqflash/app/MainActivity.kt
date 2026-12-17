@@ -161,7 +161,7 @@ class MainActivity : Activity() {
         modifyButton = xpButton("MODIFY ISO VOLUME LABEL") { showModifyIsoDialog() }
         modifyButton.isEnabled = false
         content.addView(modifyButton, matchWrap())
-        content.addView(bodyText("ISO modification currently changes the ISO9660 volume label in a new copy. It does not inject drivers or replace Windows system files."))
+        content.addView(bodyText("ISO modification creates a NEW copy and changes its ISO9660 volume label. It does not change Windows boot files or make an incompatible ISO bootable."))
 
         content.addView(sectionTitle("3. Target computer"))
         targetPicker = Spinner(this)
@@ -200,7 +200,7 @@ class MainActivity : Activity() {
         content.addView(bodyText("Formatting and raw writing erase or replace data on the selected card. Always check the device name and capacity before confirming."))
         formatButton = xpButton("FORMAT CARD AS FAT32") { confirmFormat() }
         content.addView(formatButton, matchWrap())
-        writeButton = xpButton("WRITE RAW ISO / IMG") { confirmRawWrite() }
+        writeButton = xpButton("FLASH IMAGE TO CARD") { confirmRawWrite() }
         content.addView(writeButton, matchWrap())
         flashAvailability = bodyText("Checking flash availability…").apply {
             background = xpInfoBackground()
@@ -250,8 +250,8 @@ class MainActivity : Activity() {
                 "Older Windows setup usually needs DOS boot media, floppy images, or multiple setup disks. Windows raw writing is disabled because it is not a reliable installer method."
             os.startsWith("Windows 2000") || os.startsWith("Windows XP") ||
                 os.startsWith("Windows Vista") || os.startsWith("Windows 7") ||
-                os.startsWith("Windows 8") || os.startsWith("Windows 10") ->
-                "Windows installer ISOs commonly need file extraction and BIOS boot-code setup. CQFLASH does not yet build Windows installer USBs, so raw writing is disabled for these profiles."
+                os.startsWith("Windows 8") || os.startsWith("Windows 10") || os.startsWith("Windows 95") ->
+                "Flashing is available, but a normal Windows setup ISO is not a disk image. Raw-writing it may finish successfully and still not boot. The ISO label editor only changes metadata; it does not add Windows boot files."
             os.startsWith("Linux") || os.startsWith("FreeBSD") || os.startsWith("Android-x86") ->
                 "Many Linux, FreeBSD and Android-x86 images are hybrid disk images and can be raw-written. Check the exact image before writing."
             else -> "Image layouts vary. Raw writing is available for this profile, but only use an image designed to be written directly to a disk."
@@ -573,7 +573,7 @@ class MainActivity : Activity() {
                 "THIS REPLACES THE CARD'S PARTITION TABLE AND DATA.\n\nDevice: " + (device.productName ?: device.deviceName) +
                     "\nCard: " + formatBytes(capacity.byteCount) +
                     "\nImage: " + selectedImageName + " (" + formatBytes(selectedImageSize) + ")" +
-                    "\n\nRaw writing is intended for hybrid bootable images such as many Linux, Android-x86 and FreeBSD images. It does not make every Windows installer ISO bootable."
+                    "\n\nWindows warning: a normal Windows setup ISO is not usually a raw disk image. Flashing it may complete but the card may not boot. Modifying its volume label does not fix its boot structure."
             )
             .setNegativeButton("CANCEL", null)
             .setPositiveButton("WRITE AND VERIFY", { _, _ ->
@@ -687,7 +687,9 @@ class MainActivity : Activity() {
     private fun isRawWriteAllowedForSelectedOs(): Boolean {
         if (!::osPicker.isInitialized) return false
         val os = systems.getOrNull(osPicker.selectedItemPosition) ?: return false
-        return !os.startsWith("Windows")
+        // Raw writing is exposed for every profile. The confirmation dialog explains
+        // that ordinary Windows installer ISOs are not generally raw-disk images.
+        return true
     }
 
     private fun showError(failure: Exception) {
