@@ -62,6 +62,7 @@ class MainActivity : Activity() {
     private lateinit var writeButton: Button
     private lateinit var flashAvailability: TextView
     private lateinit var formatButton: Button
+    private lateinit var bootloaderButton: Button
     private lateinit var modifyButton: Button
     private lateinit var refreshButton: Button
     private lateinit var readCapacityButton: Button
@@ -204,6 +205,9 @@ class MainActivity : Activity() {
         content.addView(bodyText("Formatting and raw writing erase or replace data on the selected card. Always check the device name and capacity before confirming."))
         formatButton = xpButton("FORMAT CARD AS FAT32") { confirmFormat() }
         content.addView(formatButton, matchWrap())
+        bootloaderButton = xpButton("INSTALL LEGACY BIOS BOOTLOADER") { confirmBootloaderInstall() }
+        content.addView(bootloaderButton, matchWrap())
+        content.addView(bodyText("Installs GRUB4DOS MBR boot code and its GRLDR + MENU.LST files on a FAT32 card. This prepares a BIOS boot menu; it does not turn a Windows setup ISO into a working XP/2000 installer."))
         writeButton = xpButton("FLASH IMAGE TO CARD") { confirmRawWrite() }
         content.addView(writeButton, matchWrap())
         flashAvailability = bodyText("Checking flash availability…").apply {
@@ -671,6 +675,30 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun confirmBootloaderInstall() {
+        val device = selectedUsbDevice() ?: return
+        val capacity = checkedCapacityForSelectedDevice() ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Install Legacy BIOS bootloader?")
+            .setMessage(
+                "Device: " + (device.productName ?: device.deviceName) +
+                    "\\nCapacity: " + formatBytes(capacity.byteCount) +
+                    "\\n\\nCQFLASH will add GRLDR and MENU.LST to the first FAT32 partition and replace the MBR boot-code area with GRUB4DOS. The partition table and existing files are preserved, but any previous MBR bootloader is replaced. Back up important files first.\\n\\nThis creates a GRUB4DOS boot menu. It does not automatically make a Windows XP/2000 ISO into a USB installer."
+            )
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("INSTALL BOOTLOADER") { _, _ ->
+                runDiskOperation("Installing GRUB4DOS…") { session, actualCapacity ->
+                    val mbrCode = assets.open("boot/grub4dos/grldr.mbr").use { it.readBytes() }
+                    val grldr = assets.open("boot/grub4dos/grldr").use { it.readBytes() }
+                    val menu = assets.open("boot/grub4dos/menu.lst").use { it.readBytes() }
+                    session.installGrub4DosBootloader(mbrCode, grldr, menu, actualCapacity) { message ->
+                        runOnUiThread { operationStatus.text = message }
+                    }
+                }
+            }
+            .show()
+    }
+
     private fun confirmRawWrite() {
         if (!isRawWriteAllowedForSelectedOs()) {
             Toast.makeText(this, "Raw writing is disabled for Windows installer profiles. Windows installer USB creation is not implemented yet.", Toast.LENGTH_LONG).show()
@@ -784,6 +812,7 @@ class MainActivity : Activity() {
         val hasPermission = device != null && manager.hasPermission(device)
         val capacityReady = device != null && capacityDeviceId == device.deviceId && diskCapacity != null
         formatButton.isEnabled = !busy && capacityReady && hasPermission
+        if (::bootloaderButton.isInitialized) bootloaderButton.isEnabled = !busy && capacityReady && hasPermission
         val rawAllowed = isRawWriteAllowedForSelectedOs()
         val imageReady = selectedImage != null && selectedImageSize > 0L
         writeButton.isEnabled = !busy && capacityReady && hasPermission && imageReady && rawAllowed
