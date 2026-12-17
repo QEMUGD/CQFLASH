@@ -41,7 +41,7 @@ object WindowsDriverIntegration {
             "WINNT.SIF was not found. This must be an extracted Windows 2000/XP setup source."
         }
 
-        val driverRoot = File(setupRoot, "$OEM$/$1/Drivers/CQFLASH").canonicalFile
+        val driverRoot = File(setupRoot, "\$OEM\$/\$1/Drivers/CQFLASH").canonicalFile
         val rootCanonical = setupRoot.canonicalFile
         require(driverRoot.path.startsWith(rootCanonical.path + File.separator)) {
             "Driver destination escaped the selected setup folder."
