@@ -38,6 +38,7 @@ import kotlin.math.min
 class MainActivity : Activity() {
     private val pickImageRequest = 1001
     private val createModifiedIsoRequest = 1002
+    private val pickDriverPackageRequest = 1003
     private val ioExecutor: ExecutorService = Executors.newSingleThreadExecutor()
 
     private var selectedImage: Uri? = null
@@ -162,6 +163,8 @@ class MainActivity : Activity() {
         modifyButton.isEnabled = false
         content.addView(modifyButton, matchWrap())
         content.addView(xpButton("VIEW TRUSTED DRIVER SOURCES") { showDriverCatalog() }, matchWrap())
+        content.addView(xpButton("INSPECT ISO BOOT / BETA STATUS") { inspectSelectedIso() }, matchWrap())
+        content.addView(xpButton("IMPORT DRIVER INF / ZIP") { openDriverPackagePicker() }, matchWrap())
         content.addView(bodyText("ISO modification creates a NEW copy and changes its ISO9660 volume label. It does not change Windows boot files or make an incompatible ISO bootable."))
 
         content.addView(sectionTitle("3. Target computer"))
@@ -276,6 +279,80 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
         startActivityForResult(intent, pickImageRequest)
+    }
+
+    private fun inspectSelectedIso() {
+        val source = selectedImage ?: run {
+            Toast.makeText(this, "Select an ISO first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        setBusy(true, "Inspecting ISO boot metadata…")
+        ioExecutor.execute {
+            try {
+                val report = IsoInspector.inspect(contentResolver, source)
+                runOnUiThread {
+                    setBusy(false, "ISO inspection finished. No files were changed.")
+                    val message = buildString {
+                        append("ISO9660 PVD: ").append(if (report.hasPrimaryVolumeDescriptor) "found" else "not found")
+                        append("\\nEl Torito boot record: ").append(if (report.hasElToritoBootRecord) "found" else "not found")
+                        report.bootCatalogLba?.let { append("\\nBoot catalog LBA: ").append(it) }
+                        report.notes.forEach { append("\\n\\n").append(it) }
+                        if (report.betaExpiryHints.isNotEmpty()) {
+                            append("\\n\\nPossible beta expiration clues (text matches only):")
+                            report.betaExpiryHints.forEach { append("\\n• ").append(it) }
+                        } else append("\\n\\nNo obvious beta-expiration strings found in the first 64 MiB. This is not proof that no timebomb exists.")
+                        append("\\n\\nThis inspection does not rebuild or repair the ISO.")
+                    }
+                    AlertDialog.Builder(this).setTitle("ISO inspection").setMessage(message).setPositiveButton("OK", null).show()
+                }
+            } catch (failure: Exception) {
+                runOnUiThread {
+                    setBusy(false, "ISO inspection failed.")
+                    showError(failure)
+                }
+            }
+        }
+    }
+
+    private fun openDriverPackagePicker() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+        }
+        startActivityForResult(intent, pickDriverPackageRequest)
+    }
+
+    private fun inspectDriverPackage(uri: Uri) {
+        val name = queryDisplayName(uri) ?: "driver package"
+        setBusy(true, "Inspecting driver INF files…")
+        ioExecutor.execute {
+            try {
+                val report = DriverInfInspector.inspect(contentResolver, uri, name)
+                runOnUiThread {
+                    setBusy(false, "Driver package inspection finished.")
+                    val message = buildString {
+                        append("INF files found: ").append(report.infFiles)
+                        append("\\n\\nKnown hardware IDs matched:")
+                        if (report.matchedHardwareIds.isEmpty()) append("\\nNone")
+                        else report.matchedHardwareIds.forEach { append("\\n• ").append(it) }
+                        if (report.declaredModels.isNotEmpty()) {
+                            append("\\n\\nPossible model declarations:")
+                            report.declaredModels.forEach { append("\\n").append(it.take(180)) }
+                        }
+                        append("\\n\\nWarnings:")
+                        report.warnings.forEach { append("\\n• ").append(it) }
+                        append("\\n\\nNo driver files have been added to the ISO yet.")
+                    }
+                    AlertDialog.Builder(this).setTitle("Driver package report").setMessage(message).setPositiveButton("OK", null).show()
+                }
+            } catch (failure: Exception) {
+                runOnUiThread {
+                    setBusy(false, "Driver inspection failed.")
+                    showError(failure)
+                }
+            }
+        }
     }
 
     private fun showDriverCatalog() {
@@ -409,6 +486,7 @@ class MainActivity : Activity() {
                 modifyButton.isEnabled = true
                 updateActionButtons()
             }
+            pickDriverPackageRequest -> inspectDriverPackage(uri)
             createModifiedIsoRequest -> {
                 val source = selectedImage ?: return
                 val label = pendingIsoLabel
