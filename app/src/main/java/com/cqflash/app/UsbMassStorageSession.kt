@@ -281,6 +281,150 @@ class UsbMassStorageSession private constructor(
         check(readBlocks(startLba, 1).contentEquals(boot)) { "FAT32 boot-sector verification failed." }
     }
 
+    /**
+     * Installs GRUB4DOS onto the FAT32 MBR created by CQFLASH.
+     * Preserves the partition table and disk signature, writes GRLDR/MENU.LST
+     * into the FAT32 root directory, then installs only the MBR boot-code area.
+     */
+    fun installGrub4DosBootloader(
+        grldrMbr: ByteArray,
+        grldr: ByteArray,
+        menuLst: ByteArray,
+        capacity: DiskCapacity,
+        onProgress: (String) -> Unit = {}
+    ) {
+        require(currentBlockSize == 512 && capacity.blockSize == 512) {
+            "GRUB4DOS installation requires 512-byte sectors."
+        }
+        require(grldrMbr.size >= 440) { "The GRUB4DOS MBR boot-code file is incomplete." }
+        require(grldr.isNotEmpty()) { "GRLDR bootloader file is empty." }
+        require(menuLst.isNotEmpty()) { "GRUB4DOS menu.lst is empty." }
+
+        val mbr = readBlocks(0, 1)
+        check((mbr[510].toInt() and 0xff) == 0x55 && (mbr[511].toInt() and 0xff) == 0xaa) {
+            "The card does not contain a valid MBR. Format it as FAT32 in CQFLASH first."
+        }
+        val partitionOffset = 446
+        val partitionType = mbr[partitionOffset + 4].toInt() and 0xff
+        require(partitionType == 0x0B || partitionType == 0x0C) {
+            "The first MBR partition is not FAT32. Format the card as FAT32 in CQFLASH first."
+        }
+        val partitionStart = getLe32(mbr, partitionOffset + 8)
+        require(partitionStart > 0 && partitionStart < capacity.totalBlocks) {
+            "The FAT32 partition start sector is invalid."
+        }
+
+        val boot = readBlocks(partitionStart, 1)
+        val bytesPerSector = getLe16(boot, 11)
+        val sectorsPerCluster = boot[13].toInt() and 0xff
+        val reservedSectors = getLe16(boot, 14)
+        val fatCount = boot[16].toInt() and 0xff
+        val fatSectors = getLe32(boot, 36)
+        val rootCluster = getLe32(boot, 44)
+        require(bytesPerSector == 512 && sectorsPerCluster > 0 &&
+            (sectorsPerCluster and (sectorsPerCluster - 1)) == 0 &&
+            reservedSectors > 0 && fatCount in 1..2 && fatSectors > 0 && rootCluster >= 2
+        ) { "The selected partition is not a supported FAT32 layout. Reformat it with CQFLASH." }
+
+        val fatStart = partitionStart + reservedSectors
+        val dataStart = fatStart + fatCount * fatSectors
+        val clusterBytes = sectorsPerCluster * bytesPerSector
+        val totalSectors = getLe32(boot, 32)
+        val maxCluster = ((totalSectors - reservedSectors - fatCount * fatSectors) /
+            sectorsPerCluster) + 1
+        require(maxCluster > 2) { "The FAT32 data area is too small." }
+
+        fun readFatEntry(cluster: Long): Long {
+            val byteOffset = cluster * 4
+            val sector = fatStart + byteOffset / bytesPerSector
+            val offset = (byteOffset % bytesPerSector).toInt()
+            val block = readBlocks(sector, 1)
+            return getLe32(block, offset) and 0x0FFFFFFF
+        }
+
+        fun setFatEntry(cluster: Long, value: Long) {
+            val byteOffset = cluster * 4
+            val sectorOffset = byteOffset / bytesPerSector
+            val offset = (byteOffset % bytesPerSector).toInt()
+            for (copy in 0 until fatCount) {
+                val lba = fatStart + copy * fatSectors + sectorOffset
+                val block = readBlocks(lba, 1)
+                val high = getLe32(block, offset) and 0xF0000000
+                putLe32(block, offset, high or value)
+                writeBlocks(lba, block, 1)
+            }
+        }
+
+        var searchFrom = 3L
+        fun allocateClusters(count: Int): List<Long> {
+            val allocated = ArrayList<Long>(count)
+            while (allocated.size < count && searchFrom <= maxCluster) {
+                val candidate = searchFrom++
+                if (readFatEntry(candidate) == 0L) allocated.add(candidate)
+            }
+            check(allocated.size == count) { "Not enough free FAT32 space for GRUB4DOS files." }
+            return allocated
+        }
+
+        fun writeRootFile(shortName: String, data: ByteArray) {
+            require(shortName.length in 1..11 && shortName.all { it.code in 0x20..0x7e }) {
+                "Invalid FAT 8.3 filename: $shortName"
+            }
+            val clusterCount = ((data.size + clusterBytes - 1) / clusterBytes).coerceAtLeast(1)
+            val clusters = allocateClusters(clusterCount)
+            onProgress("Writing $shortName data")
+            clusters.forEachIndexed { index, cluster ->
+                val from = index * clusterBytes
+                val to = min(data.size, from + clusterBytes)
+                val payload = ByteArray(clusterBytes)
+                if (from < to) data.copyInto(payload, 0, from, to)
+                val lba = dataStart + (cluster - 2) * sectorsPerCluster
+                writeBlocks(lba, payload, sectorsPerCluster)
+                check(readBlocks(lba, sectorsPerCluster).contentEquals(payload)) {
+                    "FAT32 data verification failed while writing $shortName."
+                }
+            }
+            clusters.forEachIndexed { index, cluster ->
+                setFatEntry(cluster, if (index == clusters.lastIndex) 0x0FFFFFFFL else clusters[index + 1])
+            }
+
+            val rootLba = dataStart + (rootCluster - 2) * sectorsPerCluster
+            val root = readBlocks(rootLba, sectorsPerCluster)
+            var slot = -1
+            for (offset in root.indices step 32) {
+                val first = root[offset].toInt() and 0xff
+                if (first == 0x00 || first == 0xE5) {
+                    slot = offset
+                    break
+                }
+            }
+            check(slot >= 0) { "The FAT32 root directory is full." }
+            val name = ByteArray(11) { 0x20 }
+            shortName.uppercase(java.util.Locale.US).toByteArray(Charsets.US_ASCII)
+                .copyInto(name, 0, 0, min(11, shortName.length))
+            name.copyInto(root, slot)
+            root[slot + 11] = 0x20 // archive attribute
+            putLe16(root, slot + 20, ((clusters.first() ushr 16) and 0xffff).toInt())
+            putLe16(root, slot + 26, (clusters.first() and 0xffff).toInt())
+            putLe32(root, slot + 28, data.size.toLong())
+            writeBlocks(rootLba, root, sectorsPerCluster)
+            check(readBlocks(rootLba, sectorsPerCluster).contentEquals(root)) {
+                "FAT32 directory verification failed while adding $shortName."
+            }
+        }
+
+        // Files are installed before MBR code so a failure cannot strand a new boot sector.
+        writeRootFile("GRLDR", grldr)
+        writeRootFile("MENU.LST", menuLst)
+        onProgress("Installing Legacy BIOS boot code")
+        grldrMbr.copyInto(mbr, destinationOffset = 0, startIndex = 0, endIndex = 440)
+        mbr[partitionOffset] = 0x80.toByte()
+        writeBlocks(0, mbr, 1)
+        synchronizeCache()
+        check(readBlocks(0, 1).contentEquals(mbr)) { "GRUB4DOS MBR verification failed." }
+        onProgress("GRUB4DOS installed and verified")
+    }
+
     private fun synchronizeCache() {
         val cdb = ByteArray(10)
         cdb[0] = 0x35
@@ -383,6 +527,15 @@ class UsbMassStorageSession private constructor(
             connection.close()
         }
     }
+
+    private fun getLe16(bytes: ByteArray, offset: Int): Int =
+        (bytes[offset].toInt() and 0xff) or ((bytes[offset + 1].toInt() and 0xff) shl 8)
+
+    private fun getLe32(bytes: ByteArray, offset: Int): Long =
+        (bytes[offset].toLong() and 0xff) or
+            ((bytes[offset + 1].toLong() and 0xff) shl 8) or
+            ((bytes[offset + 2].toLong() and 0xff) shl 16) or
+            ((bytes[offset + 3].toLong() and 0xff) shl 24)
 
     private fun putBe32(bytes: ByteArray, offset: Int, value: Long) {
         bytes[offset] = (value ushr 24).toByte()
