@@ -112,7 +112,7 @@ object WindowsDriverIntegration {
             bytes,
             true,
             listOf(
-                "Plug-and-Play driver files were copied into \\$OEM\\$/\\$1/Drivers/CQFLASH.",
+                "Plug-and-Play driver files were copied into \$OEM\$/\$1/Drivers/CQFLASH.",
                 "WINNT.SIF was updated with OemPreinstall=Yes and OemPnPDriversPath.",
                 "This does not integrate text-mode SATA/IDE drivers needed by some Windows 2000/XP installations.",
                 "Check every INF for the exact computer hardware ID, Windows version and x86/x64 support before installing.",
