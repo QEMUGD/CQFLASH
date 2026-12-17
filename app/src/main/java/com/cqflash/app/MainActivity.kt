@@ -6,39 +6,56 @@ import android.content.Intent
 import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Bundle
-import android.view.Gravity
 import android.view.ViewGroup
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.RadioButton
-import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import java.util.Locale
 
 class MainActivity : Activity() {
-    private val pickIsoRequest = 1001
-    private var selectedIso: Uri? = null
-    private lateinit var isoStatus: TextView
+    private val pickImageRequest = 1001
+    private var selectedImage: Uri? = null
+    private lateinit var imageStatus: TextView
     private lateinit var usbStatus: TextView
+    private lateinit var compatibility: TextView
+    private lateinit var osPicker: Spinner
+    private lateinit var modePicker: Spinner
+
+    private val systems = listOf(
+        "Windows 3.1 / DOS-based setup",
+        "Windows 95 / 98 / ME",
+        "Windows 2000 / XP",
+        "Windows Vista",
+        "Windows 7",
+        "Windows 8 / 8.1",
+        "Windows 10",
+        "Linux (Ubuntu, Mint, Debian, Fedora, etc.)",
+        "Android-x86",
+        "FreeBSD",
+        "Other ISO / disk image"
+    )
+
+    private val modes = listOf(
+        "Raw image (copy image sector-by-sector)",
+        "Installer files (extract and configure boot files)"
+    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildUi()
         refreshUsbStatus()
+        updateCompatibility()
     }
 
     private fun buildUi() {
-        val page = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(24), dp(20), dp(24))
-            setBackgroundColor(0xFFF3F6FA.toInt())
-        }
-        val scroll = ScrollView(this)
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(0, 0, 0, dp(12))
+            setPadding(dp(20), dp(24), dp(20), dp(20))
+            setBackgroundColor(0xFFF3F6FA.toInt())
         }
         content.addView(TextView(this).apply {
             text = "CQFLASH"
@@ -47,94 +64,120 @@ class MainActivity : Activity() {
             setTypeface(null, android.graphics.Typeface.BOLD)
         })
         content.addView(TextView(this).apply {
-            text = "Windows USB preparation • Android edition"
+            text = "Multi-OS bootable media preparation"
             textSize = 14f
             setTextColor(0xFF526477.toInt())
-            setPadding(0, dp(4), 0, dp(20))
+            setPadding(0, dp(4), 0, dp(14))
         })
-        content.addView(sectionTitle("1. Choose a Windows ISO"))
+
+        content.addView(sectionTitle("1. Operating system"))
+        osPicker = Spinner(this).also { spinner ->
+            spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, systems)
+            spinner.onItemSelectedListener = SimpleSelectionListener { updateCompatibility() }
+        }
+        content.addView(osPicker, matchWrap())
+
+        content.addView(sectionTitle("2. Image file"))
         content.addView(Button(this).apply {
-            text = "SELECT ISO FILE"
-            setOnClickListener { openIsoPicker() }
+            text = "SELECT ISO / IMG FILE"
+            setOnClickListener { openImagePicker() }
         }, matchWrap())
-        isoStatus = bodyText("No ISO selected")
-        content.addView(isoStatus)
+        imageStatus = bodyText("No image selected")
+        content.addView(imageStatus)
 
-        content.addView(sectionTitle("2. Choose target laptop"))
-        val deviceGroup = RadioGroup(this).apply { orientation = RadioGroup.VERTICAL }
-        deviceGroup.addView(RadioButton(this).apply {
-            id = 71
-            text = "HP Compaq Presario CQ71 — Legacy BIOS"
-            isChecked = true
-        })
-        deviceGroup.addView(RadioButton(this).apply {
-            id = 410
-            text = "Lenovo ThinkPad T410 — Legacy BIOS"
-        })
-        content.addView(deviceGroup)
+        content.addView(sectionTitle("3. Write method"))
+        modePicker = Spinner(this).also { spinner ->
+            spinner.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, modes)
+            spinner.onItemSelectedListener = SimpleSelectionListener { updateCompatibility() }
+        }
+        content.addView(modePicker, matchWrap())
+        compatibility = bodyText("")
+        compatibility.setBackgroundColor(0xFFFFF0D8.toInt())
+        compatibility.setPadding(dp(12), dp(12), dp(12), dp(12))
+        content.addView(compatibility)
 
-        content.addView(sectionTitle("3. USB device"))
-        usbStatus = bodyText("Checking for USB devices…")
+        content.addView(sectionTitle("4. Target computer"))
+        val targetPicker = Spinner(this)
+        targetPicker.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, listOf(
+            "HP Compaq Presario CQ71 — Legacy BIOS",
+            "Lenovo ThinkPad T410 — Legacy BIOS",
+            "Other / choose compatible boot mode"
+        ))
+        content.addView(targetPicker, matchWrap())
+
+        content.addView(sectionTitle("5. USB drive"))
+        usbStatus = bodyText("Checking USB host devices…")
         content.addView(usbStatus)
         content.addView(Button(this).apply {
             text = "REFRESH USB DETECTION"
             setOnClickListener { refreshUsbStatus() }
         }, matchWrap())
 
-        content.addView(sectionTitle("4. Write"))
+        content.addView(sectionTitle("6. Prepare USB"))
         content.addView(TextView(this).apply {
-            text = "USB writing is not enabled in this preview. A reliable Windows installer needs correct partitioning, boot files and a BIOS-compatible boot sector. This build will not erase or modify a USB drive."
+            text = "The destructive writer is not enabled yet. This preview will not format, repartition, or erase any drive. A future write screen must show the exact drive model and capacity and require a second confirmation."
             textSize = 14f
             setTextColor(0xFF8A4B00.toInt())
-            setBackgroundColor(0xFFFFF0D8.toInt())
-            setPadding(dp(12), dp(12), dp(12), dp(12))
         })
         content.addView(Button(this).apply {
-            text = "WRITING BACKEND NOT READY"
+            text = "WRITER NOT READY — NO USB CHANGES"
             isEnabled = false
         }, matchWrap())
 
         content.addView(TextView(this).apply {
-            text = "CQFLASH 0.1 • Free • No ads • No tokens"
+            text = "CQFLASH 0.2 • Free • No ads • No tokens"
             textSize = 12f
             setTextColor(0xFF718096.toInt())
-            gravity = Gravity.CENTER
+            gravity = android.view.Gravity.CENTER
             setPadding(0, dp(24), 0, 0)
         })
-        scroll.addView(content)
-        page.addView(scroll, LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
-        ))
-        setContentView(page)
+
+        val scroll = ScrollView(this).apply { addView(content) }
+        setContentView(scroll)
     }
 
-    private fun openIsoPicker() {
+    private fun updateCompatibility() {
+        val os = systems.getOrNull(osPicker.selectedItemPosition) ?: return
+        val mode = modes.getOrNull(modePicker.selectedItemPosition) ?: return
+        val note = when {
+            os.startsWith("Windows 3.1") || os.startsWith("Windows 95") ->
+                "Legacy installers often need floppy images, DOS boot media, or multiple setup disks. A normal modern ISO writer is not enough."
+            os.startsWith("Windows 2000") || os.startsWith("Windows XP") || os.startsWith("Windows Vista") ||
+                os.startsWith("Windows 7") || os.startsWith("Windows 8") || os.startsWith("Windows 10") ->
+                "Windows installer ISOs are not generally hybrid disk images. Raw copying may not boot; installer-file preparation and BIOS boot code may be required."
+            os.startsWith("Linux") || os.startsWith("FreeBSD") || os.startsWith("Android-x86") ->
+                "Many releases provide hybrid images that can boot when written raw, but this must be checked for the exact image and target firmware."
+            else -> "Image layouts differ. CQFLASH must inspect this image before choosing a safe write method."
+        }
+        val modeNote = if (mode.startsWith("Raw")) {
+            " Raw mode overwrites the whole USB and is suitable only when the image is designed to be written as a disk image."
+        } else {
+            " File-based mode needs OS-specific extraction and bootloader setup."
+        }
+        compatibility.text = note + modeNote + "\n\nNot yet validated: no USB write is enabled."
+    }
+
+    private fun openImagePicker() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "*/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(
-                "application/x-iso9660-image",
-                "application/octet-stream"
-            ))
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         }
-        startActivityForResult(intent, pickIsoRequest)
+        startActivityForResult(intent, pickImageRequest)
     }
 
-    @Deprecated("Deprecated by platform; retained for broad Android compatibility in this starter.")
+    @Deprecated("Deprecated by platform; retained for broad Android compatibility.")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == pickIsoRequest && resultCode == Activity.RESULT_OK) {
+        if (requestCode == pickImageRequest && resultCode == Activity.RESULT_OK) {
             val uri = data?.data ?: return
-            selectedIso = uri
+            selectedImage = uri
             try {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } catch (_: SecurityException) {
-                // Some document providers do not offer persistable grants.
-            }
-            val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "Selected ISO"
-            isoStatus.text = "Selected: $name\nFile access granted. ISO structure validation is not implemented yet."
-            Toast.makeText(this, "ISO selected", Toast.LENGTH_SHORT).show()
+            } catch (_: SecurityException) { }
+            val name = queryDisplayName(uri) ?: uri.lastPathSegment ?: "Selected image"
+            imageStatus.text = "Selected: $name\nImage inspection is not implemented yet."
+            Toast.makeText(this, "Image selected", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -153,11 +196,11 @@ class MainActivity : Activity() {
         val manager = getSystemService(Context.USB_SERVICE) as UsbManager
         val devices = manager.deviceList.values
         usbStatus.text = if (devices.isEmpty()) {
-            "No USB host devices detected. Connect a USB drive using an OTG adapter, then refresh."
+            "No USB host devices detected. Connect a drive through USB OTG and refresh."
         } else {
-            "USB device(s) detected: " + devices.joinToString { device ->
+            "USB host device(s): " + devices.joinToString { device ->
                 String.format(Locale.US, "VID %04X / PID %04X", device.vendorId, device.productId)
-            } + "\nDetection does not mean the drive can safely be partitioned or written."
+            } + "\nThis is USB-device detection, not proof of raw disk access."
         }
     }
 
