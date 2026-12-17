@@ -294,14 +294,14 @@ class MainActivity : Activity() {
                     setBusy(false, "ISO inspection finished. No files were changed.")
                     val message = buildString {
                         append("ISO9660 PVD: ").append(if (report.hasPrimaryVolumeDescriptor) "found" else "not found")
-                        append("\\nEl Torito boot record: ").append(if (report.hasElToritoBootRecord) "found" else "not found")
-                        report.bootCatalogLba?.let { append("\\nBoot catalog LBA: ").append(it) }
-                        report.notes.forEach { append("\\n\\n").append(it) }
+                        append("\nEl Torito boot record: ").append(if (report.hasElToritoBootRecord) "found" else "not found")
+                        report.bootCatalogLba?.let { append("\nBoot catalog LBA: ").append(it) }
+                        report.notes.forEach { append("\n\n").append(it) }
                         if (report.betaExpiryHints.isNotEmpty()) {
-                            append("\\n\\nPossible beta expiration clues (text matches only):")
-                            report.betaExpiryHints.forEach { append("\\n• ").append(it) }
-                        } else append("\\n\\nNo obvious beta-expiration strings found in the first 64 MiB. This is not proof that no timebomb exists.")
-                        append("\\n\\nThis inspection does not rebuild or repair the ISO.")
+                            append("\n\nPossible beta expiration clues (text matches only):")
+                            report.betaExpiryHints.forEach { append("\n• ").append(it) }
+                        } else append("\n\nNo obvious beta-expiration strings found in the first 64 MiB. This is not proof that no timebomb exists.")
+                        append("\n\nThis inspection does not rebuild or repair the ISO.")
                     }
                     AlertDialog.Builder(this).setTitle("ISO inspection").setMessage(message).setPositiveButton("OK", null).show()
                 }
@@ -333,16 +333,16 @@ class MainActivity : Activity() {
                     setBusy(false, "Driver package inspection finished.")
                     val message = buildString {
                         append("INF files found: ").append(report.infFiles)
-                        append("\\n\\nKnown hardware IDs matched:")
-                        if (report.matchedHardwareIds.isEmpty()) append("\\nNone")
-                        else report.matchedHardwareIds.forEach { append("\\n• ").append(it) }
+                        append("\n\nKnown hardware IDs matched:")
+                        if (report.matchedHardwareIds.isEmpty()) append("\nNone")
+                        else report.matchedHardwareIds.forEach { append("\n• ").append(it) }
                         if (report.declaredModels.isNotEmpty()) {
-                            append("\\n\\nPossible model declarations:")
-                            report.declaredModels.forEach { append("\\n").append(it.take(180)) }
+                            append("\n\nPossible model declarations:")
+                            report.declaredModels.forEach { append("\n").append(it.take(180)) }
                         }
-                        append("\\n\\nWarnings:")
-                        report.warnings.forEach { append("\\n• ").append(it) }
-                        append("\\n\\nNo driver files have been added to the ISO yet.")
+                        append("\n\nWarnings:")
+                        report.warnings.forEach { append("\n• ").append(it) }
+                        append("\n\nNo driver files have been added to the ISO yet.")
                     }
                     AlertDialog.Builder(this).setTitle("Driver package report").setMessage(message).setPositiveButton("OK", null).show()
                 }
