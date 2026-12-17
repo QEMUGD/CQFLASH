@@ -20,7 +20,7 @@ Raw writing replaces the card's partition table and contents covered by the imag
 ## ISO and driver inspection (new)
 
 The Android app now includes:
-- **Inspect ISO boot / beta status**: checks for an ISO9660 primary volume descriptor and an El Torito boot record, and reports the boot catalog LBA. It scans the first 64 MiB for common beta-expiration text clues. This is diagnostic only; it does not repair boot files or remove an expiration.
+- **Inspect ISO boot / beta status**: checks for an ISO9660 primary volume descriptor and an El Torito boot record, reads the boot catalog, checks its validation-entry checksum/signature bytes, and looks for the default x86 BIOS boot entry and boot-image LBA. It scans the first 64 MiB for common beta-expiration text clues. This is diagnostic only; it does not repair boot files or remove an expiration.
 - **Import driver INF / ZIP**: scans up to 500 INF files and 5,000 ZIP entries, reports known CQ71/T410 hardware-ID matches, architecture-section clues (x86/AMD64), Windows-version section clues, and sample SYS/CAT/DLL payload filenames. This is still preliminary text analysis: it does not validate decorated INF sections, signatures, dependencies, or installability.
 - The driver source browser remains restricted to Microsoft and laptop/component manufacturers. DriverPack.io and third-party driver bundles are excluded.
 
