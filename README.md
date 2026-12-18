@@ -1,4 +1,4 @@
-# CQFLASH 0.4
+# CQFLASH 0.4.1
 
 CQFLASH is a free Android USB preparation utility with a Windows XP-inspired interface. It is designed to work with USB flash drives and USB microSD card readers, including the Kingston reader being used for development.
 
@@ -24,7 +24,7 @@ The Android app now includes:
 - **Import driver INF / ZIP**: scans up to 500 INF files and 5,000 ZIP entries, reports known CQ71/T410 hardware-ID matches, architecture-section clues (x86/AMD64), Windows-version section clues, and sample SYS/CAT/DLL payload filenames. This is still preliminary text analysis: it does not validate decorated INF sections, signatures, dependencies, or installability.
 - The driver source browser remains restricted to Microsoft and laptop/component manufacturers. DriverPack.io and third-party driver bundles are excluded.
 
-**Windows 7 Legacy BIOS installer creation:** the Android app can scan a Windows 7 ISO9660/Joliet tree, require the expected boot and install payloads, stage a non-file URI to private cache, format the selected card as FAT32/MBR, copy the complete file tree (including long file names), add GRLDR/MENU.LST, install the pinned GRUB4DOS MBR code, and read back written file data, directory data, FAT tables, and MBR. The menu starts Windows Boot Manager from the USB volume. It rejects multi-extent ISO files and files larger than FAT32's 4 GiB limit. This path is for Windows 7 standard ISO layouts and Legacy BIOS only; it does not yet create installers for other Windows versions or integrate drivers. The source ISO is not modified. Physical CQ71/T410 boot testing is still required.
+**Windows 7 Legacy BIOS installer creation:** the Android app can scan both ISO9660 and Joliet directory trees and use the view that actually contains the boot and install payloads, require the expected boot files, stage a non-file URI to private cache, format the selected card as FAT32/MBR, copy the complete file tree (including long file names), add GRLDR/MENU.LST, install the pinned GRUB4DOS MBR code, and read back written file data, directory data, FAT tables, and MBR. The menu starts Windows Boot Manager from the USB volume. It rejects multi-extent ISO files and files larger than FAT32's 4 GiB limit. This path is for Windows 7 standard ISO layouts and Legacy BIOS only; it does not yet create installers for other Windows versions or integrate drivers. The source ISO is not modified. Physical CQ71/T410 boot testing is still required.
 
 ## Trusted driver source catalog
 
