@@ -207,8 +207,10 @@ object Windows7InstallerImage {
         if (nameLength == 0 || 33 + nameLength > length) return null
         val nameBytes = bytes.copyOfRange(33, 33 + nameLength)
         val name = when {
-            nameLength == 1 && nameBytes[0].toInt() == 0 -> "."
-            nameLength == 1 && nameBytes[0].toInt() == 1 -> ".."
+            (nameLength == 1 && nameBytes[0].toInt() == 0) ||
+                (nameLength == 2 && nameBytes[0].toInt() == 0 && nameBytes[1].toInt() == 0) -> "."
+            (nameLength == 1 && nameBytes[0].toInt() == 1) ||
+                (nameLength == 2 && nameBytes[0].toInt() == 0 && nameBytes[1].toInt() == 1) -> ".."
             else -> String(nameBytes, charset).replace(Regex(";[0-9]+$"), "").removeSuffix(".")
         }
         return Record(
