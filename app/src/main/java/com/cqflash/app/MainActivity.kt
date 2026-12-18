@@ -134,7 +134,7 @@ class MainActivity : Activity() {
         root.addView(titleBar, matchWrap())
 
         val subtitle = TextView(this).apply {
-            text = "USB IMAGE & CARD TOOL  •  v0.4"
+            text = "USB IMAGE & CARD TOOL  •  v0.4.1"
             textSize = 12f
             setTextColor(0xFF24436C.toInt())
             setPadding(dp(12), dp(7), dp(12), dp(7))
