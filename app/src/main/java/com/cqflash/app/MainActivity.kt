@@ -271,11 +271,13 @@ class MainActivity : Activity() {
         val os = systems.getOrNull(osPicker.selectedItemPosition) ?: return
         val osNote = when {
             os.startsWith("Windows 3.1") || os.startsWith("Windows 95") ->
-                "Older Windows setup usually needs DOS boot media, floppy images, or multiple setup disks. Windows raw writing is disabled because it is not a reliable installer method."
+                "Older Windows setup usually needs DOS boot media, floppy images, or multiple setup disks. Windows raw writing is disabled."
+            os.startsWith("Windows 7") ->
+                "Use CREATE WINDOWS 7 INSTALLER USB for a file-based Legacy BIOS installer. Other Windows setup versions still need their own installer writer; do not raw-flash a normal Windows ISO."
             os.startsWith("Windows 2000") || os.startsWith("Windows XP") ||
-                os.startsWith("Windows Vista") || os.startsWith("Windows 7") ||
-                os.startsWith("Windows 8") || os.startsWith("Windows 10") || os.startsWith("Windows 95") ->
-                "Flashing is available, but a normal Windows setup ISO is not a disk image. Raw-writing it may finish successfully and still not boot. The ISO label editor only changes metadata; it does not add Windows boot files."
+                os.startsWith("Windows Vista") || os.startsWith("Windows 8") ||
+                os.startsWith("Windows 10") ->
+                "A normal Windows setup ISO is not a raw disk image. Its OS-specific installer layout is not yet implemented in CQFLASH."
             os.startsWith("Linux") || os.startsWith("FreeBSD") || os.startsWith("Android-x86") ->
                 "Many Linux, FreeBSD and Android-x86 images are hybrid disk images and can be raw-written. Check the exact image before writing."
             else -> "Image layouts vary. Raw writing is available for this profile, but only use an image designed to be written directly to a disk."
