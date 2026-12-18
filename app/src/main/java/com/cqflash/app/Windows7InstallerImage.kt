@@ -107,9 +107,17 @@ object Windows7InstallerImage {
             }!!
             val paths = candidatePaths(entries)
             val missing = required - paths
+            val visibleEntries = entries
+                .filter { it.path.count { character -> character == '/' } <= 1 }
+                .map { it.path }
+                .distinct()
+                .take(50)
+                .joinToString(", ")
+                .ifEmpty { "(none)" }
             check(missing.isEmpty()) {
                 "Windows 7 boot files were not found in either ISO9660 or Joliet directory listing: " +
-                    missing.joinToString() + ". The ISO has not been changed."
+                    missing.joinToString() + ". CQFLASH could see: " + visibleEntries +
+                    ". The source ISO has not been changed."
             }
             check("SOURCES/INSTALL.WIM" in paths || "SOURCES/INSTALL.SWM" in paths) {
                 "Windows setup image was not found in either ISO9660 or Joliet listing (expected SOURCES/INSTALL.WIM or INSTALL.SWM)."
