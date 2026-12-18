@@ -209,7 +209,7 @@ object Windows7InstallerImage {
                 255 -> break
             }
         }
-        val descriptor = if (preferJoliet) joliet ?: primary else primary ?: joliet
+        val descriptor = (if (preferJoliet) joliet ?: primary else primary ?: joliet)
             ?: error("No ISO9660 primary or Joliet volume descriptor was found.")
         val useJoliet = descriptor[0].toInt() == 2
         val charset = if (useJoliet) Charsets.UTF_16BE else Charsets.US_ASCII
