@@ -402,10 +402,10 @@ class MainActivity : Activity() {
                         runOnUiThread {
                             progressBar.isIndeterminate = false
                             setBusy(false, "Windows 7 boot files extracted and checked.")
-                            val report = files.joinToString("\\n") { it.relativeTo(destination).path + " — " + formatBytes(it.length()) }
+                            val report = files.joinToString("\n") { it.relativeTo(destination).path + " — " + formatBytes(it.length()) }
                             AlertDialog.Builder(this)
                                 .setTitle("Boot files extracted")
-                                .setMessage(report + "\\n\\nSaved in CQFLASH's private storage. The next step is copying the full Windows 7 setup tree and installing compatible BIOS boot code on the card.")
+                                .setMessage(report + "\n\nSaved in CQFLASH's private storage. The next step is copying the full Windows 7 setup tree and installing compatible BIOS boot code on the card.")
                                 .setPositiveButton("OK", null)
                                 .show()
                         }
