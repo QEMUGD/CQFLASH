@@ -24,7 +24,7 @@ The Android app now includes:
 - **Import driver INF / ZIP**: scans up to 500 INF files and 5,000 ZIP entries, reports known CQ71/T410 hardware-ID matches, architecture-section clues (x86/AMD64), Windows-version section clues, and sample SYS/CAT/DLL payload filenames. This is still preliminary text analysis: it does not validate decorated INF sections, signatures, dependencies, or installability.
 - The driver source browser remains restricted to Microsoft and laptop/component manufacturers. DriverPack.io and third-party driver bundles are excluded.
 
-**Not implemented yet:** actual Windows ISO extraction/repacking, bootloader reconstruction, XP/2000 text-mode storage integration, Plug and Play driver staging, catalog signature verification, or a beta expiration bypass. The current volume-label editor still changes only ISO9660 metadata. Do not treat a positive El Torito check as proof that an ISO boots on a particular BIOS.
+**Windows 7 Legacy BIOS installer creation:** the Android app can scan a Windows 7 ISO9660/Joliet tree, require the expected boot and install payloads, stage a non-file URI to private cache, format the selected card as FAT32/MBR, copy the complete file tree (including long file names), add GRLDR/MENU.LST, install the pinned GRUB4DOS MBR code, and read back written file data, directory data, FAT tables, and MBR. The menu starts Windows Boot Manager from the USB volume. It rejects multi-extent ISO files and files larger than FAT32's 4 GiB limit. This path is for Windows 7 standard ISO layouts and Legacy BIOS only; it does not yet create installers for other Windows versions or integrate drivers. The source ISO is not modified. Physical CQ71/T410 boot testing is still required.
 
 ## Trusted driver source catalog
 
@@ -47,7 +47,7 @@ This is deliberately limited metadata editing. It does not currently add files, 
 
 ## Compatibility limits
 - Windows 3.1 and Windows 95/98/ME commonly need DOS boot media, floppy images, or multi-disk setup.
-- Windows 2000/XP/Vista/7/8/10 installer media generally needs file extraction and OS-specific boot setup; that workflow is not implemented yet.
+- Windows 7 has a dedicated file-based Legacy BIOS installer writer. Windows 2000/XP/Vista/8/8.1/10 still need separate OS-specific installer workflows.
 - Raw writing is for images intended to be disk-written. Selecting an OS profile alone does not make an arbitrary ISO compatible.
 
 ## Safety and testing status
@@ -68,7 +68,7 @@ CQFLASH now packages GRUB4DOS 0.4.6a Legacy BIOS files during the APK build and 
 
 The upstream GRUB4DOS release is pinned in `.github/workflows/build-apk.yml`; see [boot/legacy-bios/README.md](boot/legacy-bios/README.md) for its source and GPL-2.0 licensing.
 
-This creates a Legacy BIOS GRUB4DOS boot menu. It is not yet a complete Windows setup USB creator: XP/2000 need their special two-stage USB setup layout and boot-critical storage-driver integration; Vista and later need a correctly prepared bootmgr/BCD/boot.wim setup tree. The menu can chainload NTLDR or bootmgr only when those files are already correctly installed on the card.
+This can also be used independently to install GRUB4DOS. The dedicated Windows 7 creator prepares the complete setup folder tree before installing the same Legacy BIOS boot menu. XP/2000 still need their special two-stage USB setup layout and boot-critical storage-driver integration; Vista/8/8.1/10 do not yet have dedicated writers.
 
 
 ## Paste-link ISO downloads
