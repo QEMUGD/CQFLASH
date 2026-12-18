@@ -209,11 +209,10 @@ object Windows7InstallerImage {
         val name = when {
             nameLength == 1 && nameBytes[0].toInt() == 0 -> "."
             nameLength == 1 && nameBytes[0].toInt() == 1 -> ".."
-            else -> String(nameBytes, charset)
+            else -> String(nameBytes, charset).replace(Regex(";[0-9]+$"), "").removeSuffix(".")
         }
-        val cleanName = name.replace(Regex(";[0-9]+$"), "").removeSuffix(".")
         return Record(
-            cleanName,
+            name,
             le32(bytes, 2),
             le32(bytes, 10),
             (bytes[25].toInt() and 0x02) != 0,
