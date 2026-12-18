@@ -54,12 +54,12 @@ This is deliberately limited metadata editing. It does not currently add files, 
 - USB access requires Android's permission prompt.
 - The app re-reads capacity before destructive operations and asks for explicit confirmation naming the target device and size.
 - Formatting and raw writing can destroy data on the selected card. Verify the reader and capacity carefully.
-- The USB BOT backend and formatter have compiled in CI, but must still be tested against real card readers/cards before being considered hardware-validated. Do not assume every USB adapter implements BOT identically.
+- The USB BOT backend, FAT32 installer writer and Android app compile in CI, but the Windows 7 installer has not yet been boot-tested on a CQ71, T410 or physical card reader. Treat a successful write as data verification, not proof that a particular BIOS will boot it. Do not assume every USB adapter implements BOT identically.
 
 ## Build
 GitHub Actions builds a debug APK. Download the `CQFLASH-debug-apk` artifact from the repository's Actions page.
 
-No ads, analytics, token system, or network permission is included.
+No ads, analytics or token system is included. Internet permission is used only by the optional HTTPS ISO downloader.
 
 
 ## Legacy BIOS bootloader installation
