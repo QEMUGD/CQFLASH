@@ -47,7 +47,7 @@ object IsoLinkDownloader {
                 "That link returned text or a webpage, not an ISO download. Copy the real .iso file URL from the website's download button."
             }
             val disposition = connection.getHeaderField("Content-Disposition").orEmpty()
-            val responseName = Regex("""filename\*?=(?:UTF-8''|\\")?([^;\\"]+)""", RegexOption.IGNORE_CASE)
+            val responseName = Regex("""filename\*?=(?:UTF-8''|")?([^;"]+)""", RegexOption.IGNORE_CASE)
                 .find(disposition)?.groupValues?.getOrNull(1)?.trim()?.let { Uri.decode(it.trim('"')) }.orEmpty()
             val finalUrlPath = Uri.parse(connection.url.toString()).lastPathSegment.orEmpty()
             val suggestedName = responseName.ifBlank { finalUrlPath }
