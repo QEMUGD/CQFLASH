@@ -134,12 +134,9 @@ object Windows7InstallerImage {
                     val bytes = ByteArray(recordLength)
                     bytes[0] = recordLength.toByte()
                     iso.readFully(bytes, 1, recordLength - 1)
-                    val record = parseRecord(bytes, volume.charset) ?: run {
-                        cursor += recordLength
-                        continue
-                    }
+                    val record = parseRecord(bytes, volume.charset)
                     cursor += recordLength
-                    if (record.name == "." || record.name == "..") continue
+                    if (record == null || record.name == "." || record.name == "..") continue
                     check(!record.multiExtent) {
                         "This ISO uses a multi-extent file that CQFLASH cannot safely copy yet: " + record.name
                     }
