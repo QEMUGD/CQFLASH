@@ -1,21 +1,16 @@
-# CQFLASH Legacy BIOS boot menu (GRUB4DOS 0.4.6a)
-# Place this file beside grldr on a FAT32/NTFS boot partition.
-# This menu is a bootloader template. It does not turn a Windows ISO into
-# a USB installer; Windows setup files must already be prepared correctly.
+# CQFLASH Windows 7 Legacy BIOS installer menu (GRUB4DOS 0.4.6a)
+# The bootloader starts from this USB partition. bootmgr and the Windows
+# setup folder tree must be present on the same FAT32 volume.
 
-timeout 10
+timeout 5
 default 0
-title CQFLASH - Boot from first hard disk
-rootnoverify (hd0)
-chainloader +1
 
-title Windows Vista / 7 / 8 / 8.1 / 10 (bootmgr on this partition)
-find --set-root /bootmgr
+title Start Windows 7 Setup
 chainloader /bootmgr
 
-title Windows XP / 2000 (NTLDR already installed on this partition)
-find --set-root /ntldr
-chainloader /ntldr
+title Boot from first hard disk
+rootnoverify (hd0)
+chainloader +1
 
 title Reboot
 reboot
