@@ -64,6 +64,7 @@ class MainActivity : Activity() {
     private lateinit var flashAvailability: TextView
     private lateinit var formatButton: Button
     private lateinit var bootloaderButton: Button
+    private lateinit var windows7InstallerButton: Button
     private lateinit var modifyButton: Button
     private lateinit var refreshButton: Button
     private lateinit var readCapacityButton: Button
@@ -219,7 +220,10 @@ class MainActivity : Activity() {
         content.addView(formatButton, matchWrap())
         bootloaderButton = xpButton("INSTALL LEGACY BIOS BOOTLOADER") { confirmBootloaderInstall() }
         content.addView(bootloaderButton, matchWrap())
-        content.addView(bodyText("Installs GRUB4DOS MBR boot code and its GRLDR + MENU.LST files on a FAT32 card. This prepares a BIOS boot menu; it does not turn a Windows setup ISO into a working XP/2000 installer."))
+        content.addView(bodyText("Installs GRUB4DOS MBR boot code and its GRLDR + MENU.LST files on a FAT32 card."))
+        windows7InstallerButton = xpButton("CREATE WINDOWS 7 INSTALLER USB") { confirmCreateWindows7Installer() }
+        content.addView(windows7InstallerButton, matchWrap())
+        content.addView(bodyText("Builds the full Windows 7 setup folder tree from the selected ISO, formats the card as FAT32, installs Legacy BIOS boot code, and verifies copied data. The selected card will be erased."))
         writeButton = xpButton("FLASH IMAGE TO CARD") { confirmRawWrite() }
         content.addView(writeButton, matchWrap())
         flashAvailability = bodyText("Checking flash availability…").apply {
@@ -836,6 +840,129 @@ class MainActivity : Activity() {
             .show()
     }
 
+    private fun confirmCreateWindows7Installer() {
+        val os = systems.getOrNull(osPicker.selectedItemPosition).orEmpty()
+        if (!os.startsWith("Windows 7")) {
+            Toast.makeText(this, "Select Windows 7 first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val source = selectedImage ?: run {
+            Toast.makeText(this, "Select a Windows 7 ISO first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (selectedImageSize <= 0L) {
+            Toast.makeText(this, "The ISO file size could not be read.", Toast.LENGTH_LONG).show()
+            return
+        }
+        val device = selectedUsbDevice() ?: return
+        val capacity = checkedCapacityForSelectedDevice() ?: return
+        AlertDialog.Builder(this)
+            .setTitle("Create Windows 7 installer USB?")
+            .setMessage(
+                "THIS ERASES THE SELECTED CARD.\n\n" +
+                    "Device: " + (device.productName ?: device.deviceName) +
+                    "\nCard: " + formatBytes(capacity.byteCount) +
+                    "\nISO: " + selectedImageName + " (" + formatBytes(selectedImageSize) + ")" +
+                    "\n\nCQFLASH will copy the complete Windows 7 setup tree, create a FAT32 MBR partition, add GRUB4DOS Legacy BIOS boot code, and verify written data. Use a standard Windows 7 ISO with bootmgr, BCD, boot.sdi, boot.wim and install.wim. Keep the card connected until CQFLASH says it is complete."
+            )
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("ERASE CARD & CREATE") { _, _ ->
+                startWindows7InstallerWrite(source, selectedImageSize, device, capacity)
+            }
+            .show()
+    }
+
+    private fun startWindows7InstallerWrite(
+        source: Uri,
+        reportedSize: Long,
+        device: UsbDevice,
+        expectedCapacity: DiskCapacity
+    ) {
+        setBusy(true, "Preparing Windows 7 ISO…")
+        progressBar.isIndeterminate = true
+        progressBar.progress = 0
+        ioExecutor.execute {
+            var prepared: PreparedWindows7Iso? = null
+            try {
+                prepared = Windows7InstallerImage.prepare(
+                    contentResolver, source, cacheDir, reportedSize
+                ) { copied, total ->
+                    runOnUiThread {
+                        progressBar.isIndeterminate = total <= 0L
+                        if (total > 0L) progressBar.progress =
+                            ((copied * 10L) / total).toInt().coerceIn(0, 10)
+                        operationStatus.text = if (total > 0L) {
+                            "Preparing ISO copy — " + formatBytes(copied) + " / " + formatBytes(total)
+                        } else {
+                            "Checking selected ISO — " + formatBytes(copied)
+                        }
+                    }
+                }
+
+                val minimumRequired = prepared.totalFileBytes + 64L * 1024L * 1024L
+                check(minimumRequired < expectedCapacity.byteCount) {
+                    "The Windows setup files and filesystem overhead do not fit on this card."
+                }
+
+                val manager = getSystemService(Context.USB_SERVICE) as UsbManager
+                check(manager.hasPermission(device)) { "USB permission was lost. Reconnect and approve the USB prompt." }
+                UsbMassStorageSession.open(manager, device).use { session ->
+                    val actualCapacity = session.readCapacity()
+                    check(actualCapacity.byteCount == expectedCapacity.byteCount) {
+                        "The selected card changed. Read its capacity again before writing."
+                    }
+                    check(actualCapacity.blockSize == 512) {
+                        "Windows 7 Legacy BIOS installer creation requires 512-byte sectors."
+                    }
+                    runOnUiThread {
+                        progressBar.isIndeterminate = false
+                        progressBar.progress = 0
+                        operationStatus.text = "Formatting card as FAT32…"
+                    }
+                    session.formatFat32(actualCapacity) { done, total ->
+                        runOnUiThread {
+                            progressBar.isIndeterminate = false
+                            progressBar.progress = if (total <= 0L) 0 else
+                                ((done * 10L) / total).toInt().coerceIn(0, 10)
+                            operationStatus.text = "Formatting card as FAT32…"
+                        }
+                    }
+
+                    val mbrCode = assets.open("boot/grub4dos/grldr.mbr").use { it.readBytes() }
+                    val grldr = assets.open("boot/grub4dos/grldr").use { it.readBytes() }
+                    val menu = assets.open("boot/grub4dos/menu.lst").use { it.readBytes() }
+                    session.writeWindows7Installer(
+                        prepared.file, prepared.entries, mbrCode, grldr, menu, actualCapacity,
+                        onProgress = { done, total ->
+                            runOnUiThread {
+                                progressBar.isIndeterminate = false
+                                progressBar.progress = ((done * 90L) / total).toInt().coerceIn(10, 100)
+                                operationStatus.text = "Copying and verifying Windows 7 setup files — " +
+                                    progressBar.progress + "%"
+                            }
+                        },
+                        onStatus = { message ->
+                            runOnUiThread { operationStatus.text = message }
+                        }
+                    )
+                }
+                runOnUiThread {
+                    progressBar.isIndeterminate = false
+                    progressBar.progress = 100
+                    setBusy(false, "Windows 7 installer written and verified. Boot it in Legacy BIOS mode.")
+                    Toast.makeText(this, "Windows 7 installer USB created.", Toast.LENGTH_LONG).show()
+                }
+            } catch (failure: Exception) {
+                runOnUiThread {
+                    setBusy(false, "Windows 7 installer creation failed. The card may be partially written.")
+                    showError(failure)
+                }
+            } finally {
+                prepared?.cleanup()
+            }
+        }
+    }
+
     private fun checkedCapacityForSelectedDevice(): DiskCapacity? {
         val device = selectedUsbDevice() ?: return null
         val capacity = diskCapacity
@@ -913,13 +1040,20 @@ class MainActivity : Activity() {
         val rawAllowed = isRawWriteAllowedForSelectedOs()
         val imageReady = selectedImage != null && selectedImageSize > 0L
         writeButton.isEnabled = !busy && capacityReady && hasPermission && imageReady && rawAllowed
+        if (::windows7InstallerButton.isInitialized) {
+            val selectedOs = systems.getOrNull(osPicker.selectedItemPosition).orEmpty()
+            windows7InstallerButton.isEnabled = !busy && selectedOs.startsWith("Windows 7") &&
+                imageReady && capacityReady && hasPermission
+        }
         if (::flashAvailability.isInitialized) {
+            val selectedOs = systems.getOrNull(osPicker.selectedItemPosition).orEmpty()
             val reason = when {
                 busy -> "Please wait: a card operation is running."
                 device == null -> "Connect a USB/microSD reader, then tap REFRESH USB DETECTION."
                 !hasPermission -> "USB permission needed: tap REQUEST USB ACCESS and approve Android’s prompt."
                 !imageReady -> "Select a bootable ISO/IMG file first."
-                !rawAllowed -> "Raw flashing is disabled for Windows profiles. Windows installer creation is a separate feature and is not ready yet."
+                selectedOs.startsWith("Windows 7") -> "Use CREATE WINDOWS 7 INSTALLER USB for a file-based Legacy BIOS installer."
+                !rawAllowed -> "Raw flashing is disabled for Windows setup ISOs."
                 !capacityReady -> "Tap READ MICROSD CAPACITY before flashing."
                 else -> "Ready to flash: check the selected reader and card size before you continue."
             }
@@ -934,9 +1068,8 @@ class MainActivity : Activity() {
     private fun isRawWriteAllowedForSelectedOs(): Boolean {
         if (!::osPicker.isInitialized) return false
         val os = systems.getOrNull(osPicker.selectedItemPosition) ?: return false
-        // Raw writing is exposed for every profile. The confirmation dialog explains
-        // that ordinary Windows installer ISOs are not generally raw-disk images.
-        return true
+        // Windows setup ISOs are filesystems, not raw disk images.
+        return !os.startsWith("Windows")
     }
 
     private fun showError(failure: Exception) {
