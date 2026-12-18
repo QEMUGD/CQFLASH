@@ -85,15 +85,34 @@ object Windows7InstallerImage {
         try {
             require(staged.length() > 0L) { "The selected Windows 7 ISO is empty." }
             require(staged.length() <= MAX_IMAGE_BYTES) { "Windows 7 ISO is larger than CQFLASH's 64 GiB limit." }
-            val entries = scan(staged)
             val required = setOf("BOOTMGR", "BOOT/BCD", "BOOT/BOOT.SDI", "SOURCES/BOOT.WIM")
-            val paths = entries.filterNot { it.isDirectory }.map { it.path.replace('\\', '/').uppercase(Locale.US) }.toSet()
+            val candidates = listOfNotNull(
+                runCatching { scan(staged, true) }.getOrNull(),
+                runCatching { scan(staged, false) }.getOrNull()
+            ).distinctBy { entries -> entries.joinToString("|") { it.path + ":" + it.sourceOffset + ":" + it.size } }
+            check(candidates.isNotEmpty()) {
+                "CQFLASH could not read either the ISO9660 or Joliet directory listing."
+            }
+            fun candidatePaths(entries: List<Windows7IsoEntry>) =
+                entries.filterNot { it.isDirectory }
+                    .map { it.path.replace('\\', '/').uppercase(Locale.US) }.toSet()
+            val entries = candidates.firstOrNull { candidate ->
+                val paths = candidatePaths(candidate)
+                required.all { it in paths } &&
+                    ("SOURCES/INSTALL.WIM" in paths || "SOURCES/INSTALL.SWM" in paths)
+            } ?: candidates.maxByOrNull { candidate ->
+                val paths = candidatePaths(candidate)
+                required.count { it in paths } +
+                    if ("SOURCES/INSTALL.WIM" in paths || "SOURCES/INSTALL.SWM" in paths) 1 else 0
+            }!!
+            val paths = candidatePaths(entries)
             val missing = required - paths
             check(missing.isEmpty()) {
-                "This does not look like a complete Windows 7 setup ISO. Missing: " + missing.joinToString()
+                "Windows 7 boot files were not found in either ISO9660 or Joliet directory listing: " +
+                    missing.joinToString() + ". The ISO has not been changed."
             }
             check("SOURCES/INSTALL.WIM" in paths || "SOURCES/INSTALL.SWM" in paths) {
-                "Windows 7 setup image is missing SOURCES/INSTALL.WIM (or INSTALL.SWM)."
+                "Windows setup image was not found in either ISO9660 or Joliet listing (expected SOURCES/INSTALL.WIM or INSTALL.SWM)."
             }
             val total = entries.filterNot { it.isDirectory }.sumOf { it.size }
             return PreparedWindows7Iso(staged, entries, total, deleteWhenFinished)
@@ -103,9 +122,9 @@ object Windows7InstallerImage {
         }
     }
 
-    private fun scan(file: File): List<Windows7IsoEntry> {
+    private fun scan(file: File, preferJoliet: Boolean): List<Windows7IsoEntry> {
         RandomAccessFile(file, "r").use { iso ->
-            val volume = readVolume(iso, file.length())
+            val volume = readVolume(iso, file.length(), preferJoliet)
             val result = ArrayList<Windows7IsoEntry>()
             val paths = HashSet<String>()
             val visited = HashSet<String>()
@@ -169,7 +188,7 @@ object Windows7InstallerImage {
         }
     }
 
-    private fun readVolume(iso: RandomAccessFile, fileSize: Long): Volume {
+    private fun readVolume(iso: RandomAccessFile, fileSize: Long, preferJoliet: Boolean): Volume {
         var primary: ByteArray? = null
         var joliet: ByteArray? = null
         val block = ByteArray(SECTOR.toInt())
@@ -190,8 +209,10 @@ object Windows7InstallerImage {
                 255 -> break
             }
         }
-        val descriptor = joliet ?: primary ?: error("No ISO9660 primary volume descriptor was found.")
-        val charset = if (joliet != null) Charsets.UTF_16BE else Charsets.US_ASCII
+        val descriptor = if (preferJoliet) joliet ?: primary else primary ?: joliet
+            ?: error("No ISO9660 primary or Joliet volume descriptor was found.")
+        val useJoliet = descriptor[0].toInt() == 2
+        val charset = if (useJoliet) Charsets.UTF_16BE else Charsets.US_ASCII
         val root = parseRecord(descriptor.copyOfRange(156, descriptor.size), charset)
             ?: error("ISO root directory record is missing.")
         check(root.isDirectory) { "ISO root record is not a directory." }
