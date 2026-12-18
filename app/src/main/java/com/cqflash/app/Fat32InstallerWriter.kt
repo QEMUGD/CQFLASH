@@ -94,6 +94,9 @@ internal class Fat32InstallerWriter(
             "FAT32 allocation table is too large for this writer."
         }
         fat = ByteArray(fatByteCount.toInt())
+        require((maxCluster + 1L) * 4L <= fatByteCount) {
+            "The FAT32 allocation table is too small for the declared volume."
+        }
         var fatOffset = 0L
         while (fatOffset < fatSectors) {
             val count = min(32L, fatSectors - fatOffset).toInt()
@@ -273,7 +276,7 @@ internal class Fat32InstallerWriter(
             val info = readBlocks(lba, 1)
             if (le32(info, 0) != 0x41615252L || le32(info, 484) != 0x61417272L) continue
             putLe32(info, 488, 0xFFFFFFFFL)
-            putLe32(info, 492, nextFreeCluster.coerceAtMost(maxClusterValue))
+            putLe32(info, 492, if (nextFreeCluster <= maxClusterValue) nextFreeCluster else 0xFFFFFFFFL)
             writeBlocks(lba, info, 1)
             check(readBlocks(lba, 1).contentEquals(info)) { "FAT32 FSInfo verification failed." }
         }
@@ -330,6 +333,7 @@ internal class Fat32InstallerWriter(
         var position = 0
         if (directory.name.isNotEmpty()) {
             val dot = ByteArray(32)
+            for (index in 0 until 11) dot[index] = 0x20
             dot[0] = '.'.code.toByte()
             dot[11] = 0x10
             putCluster(dot, directory.clusters.first())
@@ -337,6 +341,7 @@ internal class Fat32InstallerWriter(
             position += 32
 
             val dotDot = ByteArray(32)
+            for (index in 0 until 11) dotDot[index] = 0x20
             dotDot[0] = '.'.code.toByte()
             dotDot[1] = '.'.code.toByte()
             dotDot[11] = 0x10
