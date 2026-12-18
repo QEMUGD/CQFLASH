@@ -176,6 +176,7 @@ class MainActivity : Activity() {
         content.addView(modifyButton, matchWrap())
         content.addView(xpButton("VIEW TRUSTED DRIVER SOURCES") { showDriverCatalog() }, matchWrap())
         content.addView(xpButton("INSPECT ISO BOOT / BETA STATUS") { inspectSelectedIso() }, matchWrap())
+        content.addView(xpButton("EXTRACT WINDOWS 7 BOOT FILES") { extractWindows7BootFiles() }, matchWrap())
         content.addView(xpButton("IMPORT DRIVER INF / ZIP") { openDriverPackagePicker() }, matchWrap())
         content.addView(bodyText("ISO modification creates a NEW copy and changes its ISO9660 volume label. It does not change Windows boot files or make an incompatible ISO bootable."))
 
@@ -375,6 +376,48 @@ class MainActivity : Activity() {
                 }
             }
         }
+    }
+
+
+    private fun extractWindows7BootFiles() {
+        val source = selectedImage ?: run {
+            Toast.makeText(this, "Select a Windows 7 ISO first.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!systems.getOrNull(osPicker.selectedItemPosition).orEmpty().startsWith("Windows 7")) {
+            Toast.makeText(this, "Select Windows 7 in the operating-system list first.", Toast.LENGTH_LONG).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Extract Windows 7 boot files?")
+            .setMessage("CQFLASH will extract the original bootmgr, Boot/BCD, Boot/boot.sdi and sources/boot.wim from the selected ISO into its private app folder. This does not erase or write to the microSD card yet.")
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("EXTRACT") { _, _ ->
+                setBusy(true, "Extracting Windows 7 boot files…")
+                progressBar.isIndeterminate = true
+                ioExecutor.execute {
+                    try {
+                        val destination = File(filesDir, "windows7-boot-files")
+                        val files = Windows7BootFiles.extract(contentResolver, source, destination)
+                        runOnUiThread {
+                            progressBar.isIndeterminate = false
+                            setBusy(false, "Windows 7 boot files extracted and checked.")
+                            val report = files.joinToString("\\n") { it.relativeTo(destination).path + " — " + formatBytes(it.length()) }
+                            AlertDialog.Builder(this)
+                                .setTitle("Boot files extracted")
+                                .setMessage(report + "\\n\\nSaved in CQFLASH's private storage. The next step is copying the full Windows 7 setup tree and installing compatible BIOS boot code on the card.")
+                                .setPositiveButton("OK", null)
+                                .show()
+                        }
+                    } catch (failure: Exception) {
+                        runOnUiThread {
+                            setBusy(false, "Windows 7 boot-file extraction failed.")
+                            showError(failure)
+                        }
+                    }
+                }
+            }
+            .show()
     }
 
     private fun openDriverPackagePicker() {
