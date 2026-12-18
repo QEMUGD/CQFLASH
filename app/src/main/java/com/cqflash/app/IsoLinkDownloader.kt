@@ -40,11 +40,19 @@ object IsoLinkDownloader {
             check(connection.responseCode in 200..299) {
                 "The server returned HTTP ${connection.responseCode}. Open the source page and copy its actual ISO download link."
             }
-            val contentType = connection.contentType.orEmpty().lowercase(Locale.US)
+            val contentType = connection.contentType.orEmpty().substringBefore(';').trim().lowercase(Locale.US)
             val length = connection.contentLengthLong
             check(length <= MAX_DOWNLOAD_BYTES) { "The download is larger than CQFLASH's 64 GB safety limit." }
-            check(!contentType.contains("text/html") && !contentType.contains("application/json")) {
-                "That link opened a webpage, not an ISO file. For Archive.org, paste the item page; for other sites, copy the direct .iso download link."
+            check(contentType !in setOf("text/html", "text/plain", "application/json", "application/xml", "text/xml")) {
+                "That link returned text or a webpage, not an ISO download. Copy the real .iso file URL from the website's download button."
+            }
+            val disposition = connection.getHeaderField("Content-Disposition").orEmpty()
+            val responseName = Regex("""filename\*?=(?:UTF-8''|\\")?([^;\\"]+)""", RegexOption.IGNORE_CASE)
+                .find(disposition)?.groupValues?.getOrNull(1)?.trim()?.let { Uri.decode(it.trim('"')) }.orEmpty()
+            val finalUrlPath = Uri.parse(connection.url.toString()).lastPathSegment.orEmpty()
+            val suggestedName = responseName.ifBlank { finalUrlPath }
+            check(suggestedName.isNotBlank() && suggestedName.lowercase(Locale.US).contains(".iso")) {
+                "The server did not identify this as an .iso file. Paste the direct ISO file link, not a page or a link to a text file."
             }
 
             var total = 0L
@@ -65,10 +73,10 @@ object IsoLinkDownloader {
             }
             check(total > 32768L) { "The downloaded file is too small to be an ISO." }
             check(isIso9660(temporary)) {
-                "The server response is not a recognizable ISO9660 image. It may be an HTML page, ZIP, or another file."
+                "The downloaded bytes are not an ISO9660 image. CQFLASH deleted the incomplete/incorrect download; the website may have returned a text link, webpage, ZIP, or error message."
             }
 
-            val nameFromUrl = Uri.decode(Uri.parse(connection.url.toString()).lastPathSegment.orEmpty())
+            val nameFromUrl = Uri.decode(suggestedName)
             val safeName = nameFromUrl.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._ -]"), "_")
                 .take(120).ifBlank { "downloaded-image.iso" }
             val finalName = if (safeName.lowercase(Locale.US).endsWith(".iso")) safeName else "$safeName.iso"
