@@ -429,6 +429,29 @@ class UsbMassStorageSession private constructor(
         onProgress("GRUB4DOS installed and verified")
     }
 
+    /**
+     * Writes a complete Windows 7 setup tree to an already formatted FAT32 card.
+     * The ISO payload, FAT tables, directory entries and GRUB4DOS MBR are read-back verified.
+     */
+    fun writeWindows7Installer(
+        isoFile: java.io.File,
+        entries: List<Windows7IsoEntry>,
+        grldrMbr: ByteArray,
+        grldr: ByteArray,
+        menuLst: ByteArray,
+        capacity: DiskCapacity,
+        onProgress: (Long, Long) -> Unit,
+        onStatus: (String) -> Unit = {}
+    ) {
+        require(currentBlockSize == 512 && capacity.blockSize == 512) {
+            "Windows 7 Legacy BIOS writing requires 512-byte sectors."
+        }
+        require(isoFile.isFile && isoFile.canRead()) { "The staged Windows 7 ISO cannot be read." }
+        Fat32InstallerWriter(::readBlocks, ::writeBlocks, ::synchronizeCache).write(
+            capacity, isoFile, entries, grldrMbr, grldr, menuLst, onProgress, onStatus
+        )
+    }
+
     private fun synchronizeCache() {
         val cdb = ByteArray(10)
         cdb[0] = 0x35
