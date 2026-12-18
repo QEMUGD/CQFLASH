@@ -1,4 +1,4 @@
-# CQFLASH 0.3
+# CQFLASH 0.4
 
 CQFLASH is a free Android USB preparation utility with a Windows XP-inspired interface. It is designed to work with USB flash drives and USB microSD card readers, including the Kingston reader being used for development.
 
