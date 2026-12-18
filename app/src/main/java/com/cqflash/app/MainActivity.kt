@@ -884,7 +884,7 @@ class MainActivity : Activity() {
         ioExecutor.execute {
             var prepared: PreparedWindows7Iso? = null
             try {
-                prepared = Windows7InstallerImage.prepare(
+                val image = Windows7InstallerImage.prepare(
                     contentResolver, source, cacheDir, reportedSize
                 ) { copied, total ->
                     runOnUiThread {
@@ -899,7 +899,8 @@ class MainActivity : Activity() {
                     }
                 }
 
-                val minimumRequired = prepared.totalFileBytes + 64L * 1024L * 1024L
+                prepared = image
+                val minimumRequired = image.totalFileBytes + 64L * 1024L * 1024L
                 check(minimumRequired < expectedCapacity.byteCount) {
                     "The Windows setup files and filesystem overhead do not fit on this card."
                 }
@@ -932,7 +933,7 @@ class MainActivity : Activity() {
                     val grldr = assets.open("boot/grub4dos/grldr").use { it.readBytes() }
                     val menu = assets.open("boot/grub4dos/menu.lst").use { it.readBytes() }
                     session.writeWindows7Installer(
-                        prepared.file, prepared.entries, mbrCode, grldr, menu, actualCapacity,
+                        image.file, image.entries, mbrCode, grldr, menu, actualCapacity,
                         onProgress = { done, total ->
                             runOnUiThread {
                                 progressBar.isIndeterminate = false
@@ -948,8 +949,8 @@ class MainActivity : Activity() {
                 }
                 runOnUiThread {
                     progressBar.isIndeterminate = false
-                    progressBar.progress = 100
                     setBusy(false, "Windows 7 installer written and verified. Boot it in Legacy BIOS mode.")
+                    progressBar.progress = 100
                     Toast.makeText(this, "Windows 7 installer USB created.", Toast.LENGTH_LONG).show()
                 }
             } catch (failure: Exception) {
