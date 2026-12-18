@@ -6,6 +6,7 @@ timeout 5
 default 0
 
 title Start Windows 7 Setup
+root (bd)
 chainloader /bootmgr
 
 title Boot from first hard disk
